@@ -11,9 +11,38 @@ result.**
 
 Entry for Google's **#BuildHybridAI 2026** (Firebase AI Logic hybrid inference).
 
-> **Build status (Nov 25, 2026):** the routing engine, data contracts and security rules are complete
-> and tested. The console, the runtime SDKs and the sample app are in progress — see
-> [`docs/STATUS.md`](docs/STATUS.md). This README only claims what exists in the repo today.
+**Live:** console at <https://tandem-hybrid-ai-c67bd.web.app> · sample app Counter at
+<https://tandem-hybrid-ai-c67bd.web.app/counter/> (Firebase Hosting, App Check with reCAPTCHA
+Enterprise, Firebase AI Logic, Remote Config real-time, Cloud Functions v2).
+
+## What it found on real hardware (Nov 30, 2026)
+
+Every number below comes from real runs on the production project: Gemini Nano in Chrome 158 on an
+Apple M1 (8 GB) through Firebase AI Logic `ONLY_ON_DEVICE`, and `gemini-3.5-flash-lite` through AI
+Logic `ONLY_IN_CLOUD`. Counter's triage feature, 40 hand-written cases × 2 samples per target.
+
+| Prompt                     | Target                        | Passes | Wilson LB₉₅ | p50 / p95     | Flaky | Integrity failures | Route          |
+| -------------------------- | ----------------------------- | ------ | ----------- | ------------- | ----- | ------------------ | -------------- |
+| v1 (human)                 | Gemini Nano, Chrome 158       | 51/80  | 0.528       | 3.4 s / 5.5 s | 43%   | 0                  | cloud — LB < τ |
+| v2 (cloud repair for Nano) | Gemini Nano, Chrome 158       | 39/80  | 0.381       | 3.5 s / 5.0 s | 38%   | 0                  | **rejected**   |
+| v1 (human)                 | gemini-3.5-flash-lite (cloud) | 71/80  | 0.800       | 1.2 s / 1.4 s | 3%    | 0                  | reference      |
+| v2 (cloud repair for Nano) | gemini-3.5-flash-lite (cloud) | 72/80  | 0.815       | 1.2 s / 1.4 s | 0%    | 0                  | reference      |
+
+- `gemini-4-hydrogen`, shown only the **train** failures, rewrote the prompt for Nano (shorter,
+  numbered rules, explicit language codes). It looked better and scored slightly better on the
+  cloud model, but it made Nano **worse**: 39/80 against 51/80. The train gate rejected it
+  (21/52 on train, LB 0.282 < τ 0.85), so it never reached a policy. Without the test, that prompt
+  ships.
+- On Nano, 43% of cases got a pass on one sample and a fail on the other; a single sample hides
+  that.
+- The compiled policy (v1: `chrome:158 → ONLY_IN_CLOUD, LB_BELOW_TAU`) was published through the
+  `publishPolicy` function into Remote Config, and the running Counter app applied it through
+  real-time updates **about 3 seconds later, with no reload and no release**.
+- The reply feature (16 cases with rubrics, judged by `gemini-3.8-flash`): Nano 1/32, the cloud
+  reference 5/32. The judge is strict, and right: the v1 prompt never asks for what the rubrics
+  require, and the cloud model once answered an English customer in Danish.
+
+Only Chrome (web) has been tested on a real device so far; Android and iOS runners are not built.
 
 ## The loop
 
@@ -87,9 +116,9 @@ after 7 days. [ADR 0005](docs/adr/0005-no-content-in-telemetry.md).
 | [`packages/core/`](packages/core)               | pure TS engine: checks, Wilson, compiler, repair gates, budgets, rollback, Pareto | done — 117 tests, 100% lines                           |
 | [`firebase/`](firebase)                         | Firestore rules (lease state machine, telemetry allowlist), indexes, RC template  | done — 20 emulator tests                               |
 | [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry           | done — 74 tests, 100% lines                            |
-| [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe        | working on real Gemini Nano — 35 tests                 |
-| [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                  | working locally; live routing needs a Firebase project |
-| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases         | done on the emulator — 25 tests                        |
+| [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe        | live; real Gemini Nano + AI Logic cloud — 35 tests     |
+| [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                  | live at `/counter/`; real-time policy updates verified |
+| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases         | deployed (us-central1) — 25 tests                      |
 | `apps/android/`, `apps/ios/`                    | runtime SDKs with verified fallback                                               | not started                                            |
 
 Architecture decisions: [`docs/adr/`](docs/adr). Platform API notes (verified Nov 25, 2026):
