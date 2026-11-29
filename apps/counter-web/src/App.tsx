@@ -185,7 +185,8 @@ function Message({ tandem, text, from }: { tandem: Tandem; text: string; from: s
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    tandem.generate<Triage>("triage", text).then(
+    // Wait for the first Remote Config fetch so the call follows the published policy, not v0.
+    tandem.ready.then(() => tandem.generate<Triage>("triage", text)).then(
       (result) => setTriage({ result }),
       (e) => setTriage({ error: errorText(e) }),
     );

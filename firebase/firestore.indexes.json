@@ -18,6 +18,14 @@
       ]
     },
     {
+      "collectionGroup": "policies",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "featureId", "order": "ASCENDING" },
+        { "fieldPath": "version", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "telemetry_raw",
       "queryScope": "COLLECTION",
       "fields": [
