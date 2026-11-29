@@ -155,7 +155,7 @@ registered in Console → Security → App Check → Apps → ⋮ → Manage deb
   is still committing); the console resubscribes (`resilient()` in `apps/console/src/data/repo.ts`).
 - Auth 1.13.11: `signInAnonymously`, `signInWithPopup` + `GoogleAuthProvider`, `onAuthStateChanged`,
   `connectAuthEmulator`. App Check 0.13.2: `initializeAppCheck(app, { provider: new
-  ReCaptchaEnterpriseProvider(key), isTokenAutoRefreshEnabled })`; the SDK reads
+ReCaptchaEnterpriseProvider(key), isTokenAutoRefreshEnabled })`; the SDK reads
   `self.FIREBASE_APPCHECK_DEBUG_TOKEN` (string or `true`). Functions 0.14.0: `getFunctions`,
   `httpsCallable`, `connectFunctionsEmulator`.
 
@@ -172,3 +172,34 @@ registered in Console → Security → App Check → Apps → ⋮ → Manage deb
   HTTP at `POST http://127.0.0.1:5001/<project>/us-central1/<fn>-0`, which runs it once.
 - Tandem resolves the policy JSON on the client by `modelId`, so it works without conditions;
   custom-signal conditions are only a canary optimisation.
+
+## Production findings (project `tandem-hybrid-ai-c67bd`, verified 2026-11-29/30)
+
+Things the emulator does not show. Each one broke a real call before it was fixed.
+
+- **AI Logic enforces App Check.** Without a token, cloud calls fail with 401 "Firebase App Check
+  token is invalid". Both web apps use reCAPTCHA Enterprise; local development uses a registered
+  debug token from `.env.development.local`, which Vite never puts in a production build (checked
+  by grepping `dist/`).
+- **New projects' compute service account** (`<number>-compute@developer.gserviceaccount.com`)
+  needs, for Functions v2 builds: `roles/cloudbuild.builds.builder`, `roles/logging.logWriter`,
+  `roles/artifactregistry.writer`, `roles/storage.objectViewer`; at runtime for `publishPolicy`:
+  `roles/datastore.user` and `roles/cloudconfig.admin`. (`roles/firebaseremoteconfig.admin` is not
+  a valid role name.) Missing runtime roles surface to the client only as `INTERNAL`.
+- **Composite index** `policies (featureId ASC, version DESC)` is required for "latest policy per
+  feature". The emulator does not enforce indexes; production returned `FAILED_PRECONDITION`, and
+  for a few minutes after `firestore:indexes` reported READY.
+- **Remote Config deploy through the CLI** failed with 403 "requires a quota project" even with an
+  ADC quota project set. Publishing the template with REST (`PUT
+https://firebaseremoteconfig.googleapis.com/v1/projects/<id>/remoteConfig`, `If-Match: *`,
+  header `x-goog-user-project`) works. The Admin SDK inside `publishPolicy` is unaffected.
+- **Firestore TTL policies** need Blaze (403 "billing disabled" before).
+- **Real-time apply, measured:** the Reply policy publish at 23:07:04 UTC Nov 29 reached the
+  running Counter tab (`onConfigUpdate` → activate → flash) by 23:07:07 UTC — about 3 s.
+- **Counter's first call must wait for `tandem.ready`** (first RC fetch), or it runs on the bundled
+  v0 policy. Telemetry showed exactly that (`policyVersion 0` events) before the fix.
+- **Chrome Prompt API on a fresh launch:** `LanguageModel.availability()` can hang for about a
+  minute after Chrome starts, then returns `"available"`. Runners should not treat a slow first
+  answer as unavailable.
+- **Budget alerts** on an INR billing account must be created in INR (`450INR`); a USD amount is
+  `INVALID_ARGUMENT`.

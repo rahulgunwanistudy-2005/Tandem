@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-26 01:45 IST._
+_Last updated: 2026-11-30 05:00 IST._
 
 ## Clock
 
@@ -110,26 +110,36 @@ Open questions for Rahul are in the "Blocked" section.
 - **Bug found by running it:** every AI Logic cloud error was classified `QUOTA` (a bare `/rate/`
   matched "gene**rate**Content" in the URL). Fixed in core with a regression test on the real message.
 
+## Done (Nov 29–30, production)
+
+- Firebase project **`tandem-hybrid-ai-c67bd`** (Blaze, ₹450 budget alert): Auth (anonymous +
+  Google), Firestore nam5 with rules + indexes + TTL, AI Logic, App Check (reCAPTCHA Enterprise)
+  on both web apps, Functions v2 in us-central1 (all five deployed, schedulers enabled), Remote
+  Config template, Hosting: console at `/`, Counter at `/counter/`.
+- **Real runs on production** (Chrome 158 Gemini Nano on the M1, AI Logic cloud models):
+  triage v1 on Nano **51/80** (LB 0.528, 43% flaky, 0 integrity failures) vs flash-lite 71/80
+  (LB 0.800). `gemini-4-hydrogen` repair v2: Nano **39/80**, cloud 72/80 — **rejected at train**
+  (21/52, LB 0.282). Reply (judged by `gemini-3.8-flash`): Nano 1/32, cloud 5/32.
+- Policies triage v1 and reply v1 published through `publishPolicy` → Remote Config; Counter
+  applied reply v1 in about 3 s with no reload.
+- Content-free telemetry from Counter (16 events) aggregated by the scheduled `aggregateTelemetry`;
+  the Observe page shows it per feature × model. No incidents (no device route is live to demote).
+- Fixes found on production: QUOTA misclassification (core), Counter waiting for the first RC
+  fetch, the policies composite index, service-account roles. All in `PLATFORM_NOTES.md`.
+- README results table, `docs/DEMO_SCRIPT.md`, `docs/SUBMISSION.md` (Devpost text).
+
 ## Next
 
-1. Once Firebase is added: web app config, Auth (anonymous + Google), Firestore, AI Logic, App
-   Check, deploy rules/indexes/functions/hosting; then real cloud reference + judge + repair + RC
-   publish, and Counter picking the policy up live — the video's core shot.
-2. A 2-sample triage run (v1 + a repair candidate) so the train gate has n ≥ 30.
-3. Second platform: Apple Foundation Models via the iOS Simulator / Mac (needs Xcode 26) or
-   Android (needs SDK + a supported phone).
-4. README with real numbers and screenshots; τ dial + Pareto on the policy page; design QA.
+1. **Record the video** from `docs/DEMO_SCRIPT.md` (≤ 3 min) and upload it.
+2. **Submit on Devpost** with `docs/SUBMISSION.md` by **Nov 30 18:00 IST** (hard: Dec 1 03:30 IST).
+3. Second platform if time allows (Android runner needs a Gemini Nano phone; Apple Foundation
+   Models needs Xcode 26). Until then the README says only Chrome was tested on a real device.
+4. A reply-feature repair run; τ dial + Pareto on the policy page.
 
 ## Blocked (needs Rahul)
 
-1. Hackathon quota account — Sprint 3 request closes **Nov 25 10:00 AM PT = 23:30 IST today**.
-2. Firebase (still 403 at 01:45 IST Nov 26): open https://console.firebase.google.com signed in as
-   the gcloud account, choose "Create a project" → "Add Firebase to a Google Cloud project" →
-   **tandem-hybrid-ai**, accept the terms. Everything after that is scripted. Functions need Blaze: linking the existing billing
-   account is a spending decision, so it waits for an explicit yes.
-3. ~~Disk space~~ — **resolved**: 245 GB free after cleanup (Chrome's 22 GB gate and Xcode both fit).
-4. `chrome://on-device-internals` result on this Mac.
-5. Which Android phone (model) is on hand? Which iPhone (model, iOS version, Apple Intelligence on)?
+1. The video recording and the Devpost submission (only the entrant can do these).
+2. Second platform hardware: which Android phone with Gemini Nano, or install Xcode 26?
 
 ## Decisions
 
@@ -145,3 +155,7 @@ Open questions for Rahul are in the "Blocked" section.
 - **D7 — no Xcode needed for web/Android.** With no iPhone, Apple Foundation Models can still be a
   second platform through the iOS Simulator / a Mac target on this M1 (Apple Intelligence is on),
   but that needs Xcode 26 from the App Store.
+- **D8 — production shortcuts recorded, not hidden:** Remote Config template published by REST
+  (CLI deploy blocked by a quota-project error); budget in INR. Both in `PLATFORM_NOTES.md`.
+- **D9 — web is the one tested platform.** The cut ladder allows dropping iOS; Android also lacks
+  hardware. The README states it plainly rather than implying cross-platform results.
