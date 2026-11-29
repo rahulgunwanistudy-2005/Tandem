@@ -14,7 +14,8 @@
     "test": "pnpm -r test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "build:hosting": "pnpm --filter @tandem/console build && pnpm --filter @tandem/counter-web build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
