@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-30 12:00 IST._
+_Last updated: 2026-11-30 12:50 IST._
 
 ## Clock
 
@@ -110,6 +110,24 @@ Open questions for Rahul are in the "Blocked" section.
 - **Bug found by running it:** every AI Logic cloud error was classified `QUOTA` (a bare `/rate/`
   matched "gene**rate**Content" in the URL). Fixed in core with a regression test on the real message.
 
+## Done (Nov 30, midday): Apple earns the device
+
+- **Repair v2** (`apps/console/src/repair.ts`): per-check, per-field failure report from train
+  only; fields the device already gets right are STABLE and a candidate that rewrites them is
+  dropped; minimal edits; 3 candidates with different strategies in one run. 38 console tests.
+- Exploratory run `tjlaGPow` (40 × 2): Apple v1 66/80, v3 72/80, **v4 75/80**, v5 64/80; all
+  rejected at train (v4 49/52, LB 0.844 < 0.85).
+- Confirmation run `u3om3R2q` (v1 + v4, 40 × 4): Apple v1 132/160 (LB 0.759), **v4 151/160
+  (LB 0.897)**; cloud v1 146/160, v4 147/160. Gates: train 99/104 (LB 0.892), holdout 52/56
+  (LB 0.830), non-inferior → **accepted**. Policy `ios:afm-27.2 → PREFER_ON_DEVICE · v4 · PASSED`
+  published (triage v1, then a v2 demote / v3 re-promote round trip). Live now: v3, Apple on device.
+- **Counter for Mac** (`apps/apple-runner/src/counter.ts`): the same `TandemEngine`, Apple helper
+  as the device backend, AI Logic as the cloud, Remote Config by REST (Installations + fetch, 10 s
+  poll). Applied the publish ~3 s after it; triage on device at ~1.4 s (first call ~4.5 s).
+- Runtime fix: any non-cloud model id is a device client (Apple clients were routed to the cloud).
+- Runner throughput: 3 loops per Apple runner with serialised inference (latency excludes queue
+  wait); workers pick among the 8 oldest queued jobs (claim contention 9 → ~25 jobs/min).
+
 ## Done (Nov 30, Apple)
 
 - **Second on-device platform: Apple Foundation Models** on this M1 (macOS 27.2.1, Xcode 27.2).
@@ -174,6 +192,11 @@ Open questions for Rahul are in the "Blocked" section.
 - **D10 — Apple runner = Swift inference helper + shared TypeScript runner.** The deterministic
   checks stay one implementation (`@tandem/core`) for every device instead of a Swift port, and
   the helper's lack of network code is what makes its `ON_DEVICE` label true.
+- **D12 — confirmation run before publish.** The exploratory run picks a candidate; a separate
+  run with more samples decides the gates on its own evidence. We ran it because v4 came close,
+  and the README says so; the repair model never sees holdout cases.
+- **D13 — Mac Counter polls Remote Config** (10 s) because the RC real-time stream needs the web
+  SDK, which does not run in Node.
 - **D11 — Apple runs in a second Counter project.** A reboot wiped the scratch browser profile that
   was the first project's member; adding a member by hand in Firestore was declined, so a fresh
   guest created a new Counter demo with the same 40 cases.

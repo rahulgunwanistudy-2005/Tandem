@@ -29,32 +29,40 @@ test result.
    cases, cached by output hash.
 3. **Decide with statistics.** A model earns a feature only if n ≥ 30, there are no integrity
    failures, the 95% Wilson lower bound of the pass rate ≥ τ, and p95 latency ≤ the budget.
-4. **Repair.** A cloud model rewrites the prompt for a failing device model from train failures
-   only. The candidate must pass train, holdout (with an overfit guard) and a non-inferiority check
+4. **Repair.** A cloud model proposes minimal, failure-aware edits for a failing device model from
+   train failures only, keeping the rules the device already gets right. The candidate must pass train, holdout (with an overfit guard) and a non-inferiority check
    on every other target before it can reach a policy.
 5. **Publish.** A Cloud Function writes the compiled policy into Remote Config; apps using
-   `@tandem/runtime` apply it in seconds through real-time updates.
+   `@tandem/runtime` (Counter on the web, Counter for Mac) apply it in seconds, with no release.
 6. **Observe and roll back.** Content-free telemetry, hourly rollups, and automatic demotion of a
    route when the Wilson lower bound of its escalation or error rate crosses a threshold.
 
 ## What we found on real hardware
 
 We tested two on-device models on the same M1: Gemini Nano in Chrome 158 and Apple Foundation
-Models on macOS 27.2. On the triage prompt, Nano passed 51/80 (Wilson LB 0.53, 43% of cases flipped
-between samples) and Apple's model 68/80 (LB 0.76, p95 1.6 s, almost deterministic), against
-71/80 for gemini-3.5-flash-lite. Neither cleared τ = 0.85, so Tandem kept triage in the cloud and
-wrote the reason into the policy. Then the repair loop: a cloud model rewrote the prompt for each
-device. Both rewrites scored as well or better on the cloud model (72/80, 74/80) and both made the
-device they were written for worse (Nano 51 → 39, Apple 68 → 58). The gates rejected both. Judged
-by a cloud model alone, both prompts ship. A published policy reached the running app in about
-three seconds, with no release.
+Models on macOS 27.2. On the triage prompt, Nano passed 51/80 (Wilson LB 0.53, p95 5.5 s, 43% of
+cases flipped between samples) and Apple's model 68/80 (LB 0.76, p95 1.6 s), against 71/80 for
+gemini-3.5-flash-lite. Neither cleared τ = 0.85, so Tandem kept triage in the cloud and wrote the
+reason into the policy.
+
+Then the repair loop. A blind rewrite by a cloud model scored better on the cloud model and worse
+on both devices (Nano 51 → 39, Apple 68 → 58). The gates rejected both. Judged by a cloud model
+alone, both ship. So we rebuilt the repair: a per-field failure report from the train split, rules
+the device already gets right marked stable and protected, minimal edits, three candidates. One
+candidate came within 0.006 of the train gate. A separate confirmation run with 4 samples per case
+decided it: **151/160 on Apple's model (LB 0.897)**, train 99/104, holdout 52/56, non-inferior on
+the cloud model (147/160). Accepted. We published it. Counter for Mac was already running on the
+old policy. It printed "policy applied — no release" about 3 seconds later and now triages on the
+Mac's own model in about 1.4 s, with the cloud as the verified fallback. Nano stays in the cloud,
+and the policy says why.
 
 ## How we built it
 
 TypeScript monorepo. `packages/core` is a pure engine (checks, Wilson/Newcombe statistics, policy
 compiler, repair gates, rollback; 117 tests, 100% line coverage). `packages/runtime-web` is
 `tandem.generate()` on Firebase AI Logic with verified fallback, Remote Config real-time and
-telemetry (74 tests, including a property test). The console (Vite + React) is also the Chrome on-device
+telemetry (75 tests, including a property test). Counter for Mac runs the same engine in Node with
+the Apple helper as its device backend and AI Logic as its cloud. The console (Vite + React) is also the Chrome on-device
 runner, with transactional job leases in Firestore. The Apple runner is a Swift helper on Apple's
 `SystemLanguageModel` (the feature's JSON schema becomes a dynamic generation schema, so both
 devices get constrained decoding) driven by the same lease queue and checks. Cloud Functions v2 handle publishing, pairing,

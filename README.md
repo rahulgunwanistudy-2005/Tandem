@@ -25,38 +25,60 @@ the same Apple M1 (8 GB)**:
   Tandem Apple runner ([`apps/apple-runner`](apps/apple-runner));
 
 with `gemini-3.5-flash-lite` through AI Logic `ONLY_IN_CLOUD` as the cloud reference in each run.
-Counter's triage feature, 40 hand-written cases × 2 samples per target, the same deterministic
-checks for every target.
+Counter's triage feature, 40 hand-written cases (26 train, 14 holdout), the same deterministic
+checks for every target. τ = 0.85, latency budget 4 s.
 
-| Prompt                      | Target                              | Passes | Wilson LB₉₅ | p50 / p95     | Flaky | Integrity failures | Route          |
-| --------------------------- | ----------------------------------- | ------ | ----------- | ------------- | ----- | ------------------ | -------------- |
-| v1 (human)                  | Gemini Nano, Chrome 158             | 51/80  | 0.528       | 3.4 s / 5.5 s | 43%   | 0                  | cloud — LB < τ |
-| v2 (cloud repair for Nano)  | Gemini Nano, Chrome 158             | 39/80  | 0.381       | 3.5 s / 5.0 s | 38%   | 0                  | **rejected**   |
-| v1 (human)                  | gemini-3.5-flash-lite (cloud)       | 71/80  | 0.800       | 1.2 s / 1.4 s | 3%    | 0                  | reference      |
-| v2 (cloud repair for Nano)  | gemini-3.5-flash-lite (cloud)       | 72/80  | 0.815       | 1.2 s / 1.4 s | 0%    | 0                  | reference      |
-| v1 (human)                  | Apple Foundation Models, macOS 27.2 | 68/80  | 0.756       | 1.5 s / 1.6 s | 0%    | 0                  | cloud — LB < τ |
-| v2 (cloud repair for Apple) | Apple Foundation Models, macOS 27.2 | 58/80  | 0.619       | 1.7 s / 1.8 s | 0%    | 0                  | **rejected**   |
-| v1 (human)                  | gemini-3.5-flash-lite (cloud)       | 71/80  | 0.800       | 1.3 s / 1.7 s | 3%    | 0                  | reference      |
-| v2 (cloud repair for Apple) | gemini-3.5-flash-lite (cloud)       | 74/80  | 0.846       | 1.3 s / 1.5 s | 5%    | 0                  | reference      |
+**Headline: a repaired prompt earned Apple's on-device model the triage feature, and the app
+switched to it through Remote Config, with no release.** Nano stays in the cloud, for reasons that
+are written into the policy.
 
-- **Apple's model is the better on-device model for this prompt**: 68/80 against Nano's 51/80,
-  p95 1.6 s against 5.5 s, and almost no sample-to-sample flips (0–3% against 43%). An earlier
-  Apple run gave 67/80 (LB 0.742), so the number is stable. It still does not earn the device at
-  τ = 0.85 (LB 0.756), so triage stays in the cloud on both — and the reason is in the policy.
-- **The repair loop made the device model worse, twice.** `gemini-4-hydrogen`, shown only the
-  **train** failures, rewrote the prompt for each device model. Both rewrites scored as well or
-  better on the cloud model (72/80 and 74/80), and both made the device they were written for
-  worse: Nano 51 → 39, Apple 68 → 58. The train gate rejected both (Nano 21/52, LB 0.282; Apple
-  38/52, LB 0.597), so neither reached a policy. Judged by a cloud model alone, both prompts ship.
-- On Nano, 43% of cases got a pass on one sample and a fail on the other; a single sample hides
-  that. Apple's model was close to deterministic on the same cases.
-- The compiled policy (v1: `chrome:158 → ONLY_IN_CLOUD, LB_BELOW_TAU`) was published through the
-  `publishPolicy` function into Remote Config, and the running Counter app applied it through
-  real-time updates **about 3 seconds later, with no reload and no release**.
-- The reply feature (16 cases with rubrics, judged by `gemini-3.8-flash`): Nano 1/32, Apple 4/32,
-  the cloud reference 5/32 and 9/32 in the two runs. The judge is strict, and right: the v1 prompt
-  never asks for what the rubrics require, and the cloud model once answered an English customer
-  in Danish.
+| Prompt                        | Target                              | Passes      | Wilson LB₉₅ | p50 / p95     | Flaky | Route                         |
+| ----------------------------- | ----------------------------------- | ----------- | ----------- | ------------- | ----- | ----------------------------- |
+| v1 (human)                    | Gemini Nano, Chrome 158             | 51/80       | 0.528       | 3.4 s / 5.5 s | 43%   | cloud — LB < τ, p95 > budget  |
+| v2 (blind cloud rewrite)      | Gemini Nano, Chrome 158             | 39/80       | 0.381       | 3.5 s / 5.0 s | 38%   | **rejected** at train         |
+| v1 (human)                    | Apple Foundation Models, macOS 27.2 | 68/80       | 0.756       | 1.5 s / 1.6 s | 0%    | cloud — LB < τ                |
+| v2 (blind cloud rewrite)      | Apple Foundation Models, macOS 27.2 | 58/80       | 0.619       | 1.7 s / 1.8 s | 0%    | **rejected** at train         |
+| v1 (human), confirmation run  | Apple Foundation Models, macOS 27.2 | 132/160     | 0.759       | 1.3 s / 1.5 s | 5%    | cloud — LB < τ                |
+| **v4 (failure-aware repair)** | Apple Foundation Models, macOS 27.2 | **151/160** | **0.897**   | 1.4 s / 1.6 s | 3%    | **device — all gates passed** |
+| v1 (human), confirmation run  | gemini-3.5-flash-lite (cloud)       | 146/160     | 0.859       | 1.4 s / 1.6 s | 8%    | reference                     |
+| v4 (failure-aware repair)     | gemini-3.5-flash-lite (cloud)       | 147/160     | 0.866       | 1.4 s / 1.6 s | 5%    | reference — non-inferior      |
+
+0 integrity failures in every run. Flaky = share of cases with both a pass and a fail across samples.
+
+What happened, in order:
+
+1. **Measure.** On v1, Apple's model passed 68/80 (an earlier run: 67/80) and Nano 51/80, against
+   71/80 for the cloud model. Neither lower bound clears τ, so triage stayed in the cloud on both.
+   Every Apple failure was an `intent` label confusion; Nano also failed the 4 s budget (p95 5.5 s)
+   and flipped between samples on 43% of cases.
+2. **A blind repair made it worse.** `gemini-4-hydrogen`, given the train failures and asked for a
+   better prompt, rewrote the whole prompt for each device. Both rewrites scored as well or better
+   on the cloud model (72/80, 74/80) and **worse on the device they were written for**: Nano
+   51 → 39, Apple 68 → 58. The train gate rejected both. Judged by a cloud model alone, both ship.
+3. **A failure-aware repair.** Repair v2 ([`repair.ts`](apps/console/src/repair.ts)) gives the
+   repair model a per-check, per-field failure report (train split only), marks the fields the
+   device already gets right as STABLE and drops any candidate that rewrites them, asks for
+   minimal edits, and proposes three candidates with different strategies (label definitions,
+   if…then tie-breaks, reordered rules). On a 40 × 2 exploratory run: v3 72/80, **v4 75/80**,
+   v5 64/80, v1 66/80. All three were rejected at the train gate. v4 missed it narrowly (49/52,
+   LB 0.844 < 0.85).
+4. **Confirm on fresh samples.** A separate run of v1 and v4 only, 4 samples per case
+   (`u3om3R2q`), decided it on its own evidence: v4 train 99/104 (LB 0.892 ≥ 0.85), holdout 52/56
+   (LB 0.830 ≥ 0.75, no overfit), non-inferior on the cloud model (147/160 against 146/160).
+   **Accepted.** The compiled policy: `ios:afm-27.2 → PREFER_ON_DEVICE · v4 · PASSED`. We ran
+   the confirmation _because_ the exploratory run came close, and say so. The repair model never
+   saw a holdout case, and the gates on the confirmation run are the ones that decided.
+5. **Publish, no release.** The `publishPolicy` function wrote it into Remote Config at
+   07:08:03 UTC. Counter for Mac, already running on the old policy, printed _"triage policy v1
+   applied — no release"_ at 07:08:06, about 3 s later. Triage now runs on the Mac's
+   own model at about 1.4 s, labelled `● on device · v4`, with the cloud as the verified fallback.
+   A demote and re-promote round trip (v2 from the older run, then v3) reached the same running
+   process within one 10 s poll each, both ways.
+
+Also measured: the reply feature (16 cases with rubrics, judged by `gemini-3.8-flash`): Nano 1/32,
+Apple 4/32, the cloud reference 5/32 and 9/32 in two runs. The v1 prompt never asks for what the
+rubrics require, so it stays in the cloud everywhere, and the judge says why. An earlier publish of
+the Nano triage policy reached the web Counter through real-time updates in about 3 s as well.
 
 **Integrity on both devices.** Chrome jobs are pinned `ONLY_ON_DEVICE` and an answer whose
 `inferenceSource` is not `ON_DEVICE` fails. Apple jobs run in a helper that only ever constructs
@@ -132,17 +154,17 @@ after 7 days. [ADR 0005](docs/adr/0005-no-content-in-telemetry.md).
 
 ## Repository
 
-| Path                                            | What                                                                              | State                                                  |
-| ----------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [`contracts/`](contracts)                       | JSON Schemas for every data shape + golden fixtures                               | done                                                   |
-| [`packages/core/`](packages/core)               | pure TS engine: checks, Wilson, compiler, repair gates, budgets, rollback, Pareto | done — 117 tests, 100% lines                           |
-| [`firebase/`](firebase)                         | Firestore rules (lease state machine, telemetry allowlist), indexes, RC template  | done — 20 emulator tests                               |
-| [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry           | done — 74 tests, 100% lines                            |
-| [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe        | live; real Gemini Nano + AI Logic cloud — 35 tests     |
-| [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                  | live at `/counter/`; real-time policy updates verified |
-| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases         | deployed (us-central1) — 25 tests                      |
-| [`apps/apple-runner/`](apps/apple-runner)       | Apple Foundation Models runner (Swift helper + the shared lease queue and checks) | real runs on macOS 27.2 — 8 tests                      |
-| `apps/android/`, `apps/ios/`                    | runtime SDKs with verified fallback                                               | not started                                            |
+| Path                                            | What                                                                              | State                                                   |
+| ----------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| [`contracts/`](contracts)                       | JSON Schemas for every data shape + golden fixtures                               | done                                                    |
+| [`packages/core/`](packages/core)               | pure TS engine: checks, Wilson, compiler, repair gates, budgets, rollback, Pareto | done — 117 tests, 100% lines                            |
+| [`firebase/`](firebase)                         | Firestore rules (lease state machine, telemetry allowlist), indexes, RC template  | done — 20 emulator tests                                |
+| [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry           | done — 75 tests, 100% lines                             |
+| [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe        | live; real Gemini Nano + AI Logic cloud — 38 tests      |
+| [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                  | live at `/counter/`; real-time policy updates verified  |
+| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases         | deployed (us-central1) — 25 tests                       |
+| [`apps/apple-runner/`](apps/apple-runner)       | Apple runner (Swift helper + shared lease queue/checks) and Counter for Mac       | real runs on macOS 27.2; live route on device — 8 tests |
+| `apps/android/`, `apps/ios/`                    | runtime SDKs with verified fallback                                               | not started                                             |
 
 Architecture decisions: [`docs/adr/`](docs/adr). Platform API notes (verified Nov 25, Apple re-verified Nov 30, 2026):
 [`docs/PLATFORM_NOTES.md`](docs/PLATFORM_NOTES.md).
@@ -161,6 +183,7 @@ Apple runner (macOS 27+, Apple Intelligence on, Xcode 27):
 ```bash
 pnpm --filter @tandem/apple-runner build
 node apps/apple-runner/dist/main.mjs --pair <code>   # code: console → Devices & runner → Pair
+node apps/apple-runner/dist/counter.mjs              # Counter for Mac: routes from Remote Config
 ```
 
 `firebase.json` and web Firebase config are public by design; no API keys or secrets are committed

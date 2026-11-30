@@ -165,6 +165,19 @@ registered in Console → Security → App Check → Apps → ⋮ → Manage deb
   `onConfigUpdate(rc, { next(update), error(e), complete() }) → Unsubscribe` where
   `update.getUpdatedKeys(): Set<string>`. Real-time updates are **fetched but not active** until
   `activate(rc)` is called — the runtime activates, then reloads only the updated keys.
+- **Node (Counter for Mac), verified 2026-11-30** against `@firebase/remote-config` 0.10.0 and
+  `@firebase/installations` 0.6.24 source, then live against production. Neither SDK runs in
+  Node, so `apps/apple-runner/src/firebase.ts` makes their two REST calls:
+  `POST https://firebaseinstallations.googleapis.com/v1/projects/{pid}/installations` with header
+  `x-goog-api-key` and body `{fid, authVersion: "FIS_v2", appId, sdkVersion}` →
+  `{fid, authToken: {token, expiresIn}}`; then
+  `POST https://firebaseremoteconfig.googleapis.com/v1/projects/{pid}/namespaces/firebase:fetch?key=…`
+  with `If-None-Match: *` and body `{sdk_version, app_instance_id, app_instance_id_token, app_id,
+language_code}` → `{entries: {key: value}}`. There is no real-time stream on this path, so the
+  Mac Counter polls every 10 s (backoff on errors). App Check in Node: a `CustomProvider` whose
+  `getToken` exchanges a registered debug token via
+  `POST https://firebaseappcheck.googleapis.com/v1/projects/{pid}/apps/{appId}:exchangeDebugToken?key=…`
+  → `{token, ttl}` (development only).
 - Android (`setCustomSignals { put(...) }`, `addOnConfigUpdateListener`) and iOS
   (`setCustomSignals`, `addOnConfigUpdateListener`): still to verify from installed artifacts.
 - Firestore (4.20.0): `writeBatch(db)`, `doc(db, ...path)`, `Timestamp.fromMillis(ms)`,
