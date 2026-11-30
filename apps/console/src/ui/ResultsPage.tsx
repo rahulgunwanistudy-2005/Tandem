@@ -61,7 +61,7 @@ export function ResultsPage({ slug }: { slug: string | undefined }) {
   return (
     <div className="results">
       <header className="results-head">
-        <a className="brand" href={href("results")} style={{ padding: 0 }}>
+        <a className="brand" href={href("home")} style={{ padding: 0 }}>
           <span className="brand-mark" aria-hidden>
             <i />
             <i />
@@ -69,7 +69,7 @@ export function ResultsPage({ slug }: { slug: string | undefined }) {
           Tandem
         </a>
         <span className="faint small results-tag">Results from real runs · read-only</span>
-        <a className="btn sm" href="#/" style={{ marginLeft: "auto" }}>
+        <a className="btn sm" href={href("signin")} style={{ marginLeft: "auto" }}>
           Open the console
         </a>
       </header>

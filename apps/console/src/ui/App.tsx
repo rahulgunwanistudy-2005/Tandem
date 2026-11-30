@@ -12,6 +12,7 @@ import { RunPage } from "./RunPage.js";
 import { DevicesPage } from "./DevicesPage.js";
 import { ObservePage } from "./ObservePage.js";
 import { ResultsPage } from "./ResultsPage.js";
+import { Landing } from "./Landing.js";
 
 export function App() {
   const user = useUser();
@@ -19,8 +20,10 @@ export function App() {
   useEffect(() => void loadModelConfig(), []);
   // Public, read-only results from real runs: no sign-in.
   if (route[0] === "results") return <ResultsPage slug={route[1]} />;
+  // Public front door: always at #/home, and at #/ for visitors who are not signed in.
+  if (route[0] === "home") return <Landing />;
   if (user === undefined) return <div className="page muted">Loading…</div>;
-  if (user === null) return <SignIn />;
+  if (user === null) return route.length === 0 ? <Landing /> : <SignIn />;
   return <Signed user={user} />;
 }
 
@@ -56,6 +59,9 @@ function SignIn() {
           {err && <p className="small error-text">{err}</p>}
           <a className="small" href={href("results")}>
             See the results from real runs, no sign-in →
+          </a>
+          <a className="small faint" href={href("home")}>
+            ← About Tandem
           </a>
           <p className="small faint">
             {emulated ? `Local emulators · project ${projectId}` : `Firebase project ${projectId}`}
