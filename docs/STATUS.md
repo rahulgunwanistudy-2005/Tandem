@@ -122,6 +122,13 @@ Open questions for Rahul are in the "Blocked" section.
   tab). Every number on the page lives in `landingFacts.ts` and `test/landing.test.ts` recomputes
   each one, and the matrix rows, from the published snapshots (console: 47 tests).
 - Screenshot `docs/img/landing.png` for the README and Devpost gallery. Deployed.
+- **Design pass, landing and results:** the first version read as a template (identical rounded
+  cards, eyebrow labels, arrows, system font). Now one light system for both public pages: Schibsted
+  Grotesk on a real type scale, the hero kept after Metafi, "how it works" as six numbered pipeline
+  steps beside the real artifacts with rules instead of boxes, the runs as a list with large figures,
+  no gradient panel. The results page shares the nav and type and turns the console's own tables
+  light through scoped tokens, so its numbers still come from the same components. Tabular figures
+  only on whole numbers (the font widens "." in tabular mode). Checked at 1440 px and 375 px.
 
 ## Done (Nov 30, night): public results, screenshots, Remote Config ownership
 
