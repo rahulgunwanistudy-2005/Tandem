@@ -110,13 +110,23 @@ Open questions for Rahul are in the "Blocked" section.
 - **Bug found by running it:** every AI Logic cloud error was classified `QUOTA` (a bare `/rate/`
   matched "gene**rate**Content" in the URL). Fixed in core with a regression test on the real message.
 
+## Done (Dec 1, ~02:25 IST): one design system, usable new projects
+
+- The console uses the public site's light scheme (Schibsted Grotesk, paper/ink, the two signal
+  colours). Code boxes and the runner log stay dark: they read as terminal output.
+- New project overview: header with the project id, a features table (cases, latest run, live
+  routing per model), a runner status card and a "Getting started" checklist ticked from live data.
+- Empty projects are usable: "New feature" (name, system instruction, template with {{input}},
+  JSON output schema) creates the feature and its v1, then opens Cases with a check on the
+  schema's first required field. A new feature id has no Remote Config owner, so it publishes.
+- Google sign-in provider enabled by the owner (verified read-only: google.com enabled).
+
 ## Done (Dec 1, ~01:25 IST): first-run fixes for judges
 
 - Checked the signed-out path in a clean browser: guest sign-in, new Counter project, Triage run.
   The cloud reference finished jobs at ~1.3 s each; App Check passed.
 - Sign-in: "Continue as guest" is now the primary button. Google sign-in failed because the Google
   provider is not enabled in Firebase Auth; it now explains itself and points to guest.
-  **Needs the owner:** enable Google in Firebase console → Authentication → Sign-in method.
 - Overview has a "Start here" guide (Start run → watch the matrix → policy / results page).
 - A run no longer targets this browser's Gemini Nano unless it is available, so a run cannot wait
   forever on a device that will never pick up its jobs. The run form says why.

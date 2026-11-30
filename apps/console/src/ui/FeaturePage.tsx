@@ -194,7 +194,8 @@ function Runs({ pid, feature, uid, cases, variants, runs }: { pid: string; featu
 function Cases({ pid, feature, cases }: { pid: string; feature: Feature; cases: Case[] | undefined }) {
   const repo = useRepo();
   const [text, setText] = useState("");
-  const [asserts, setAsserts] = useState('[{"kind":"equals","path":"intent","value":"other"}]');
+  // A starting check on the feature's first required field; edit the expected value.
+  const [asserts, setAsserts] = useState(() => JSON.stringify([{ kind: "equals", path: feature.outputSchema.required?.[0] ?? "answer", value: feature.id === "triage" ? "other" : "" }]));
   const [rubric, setRubric] = useState("");
   const [err, setErr] = useState<string>();
   const add = async () => {

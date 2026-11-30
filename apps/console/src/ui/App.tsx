@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Feature } from "@tandem/core";
 import type { Project } from "../data/repo.js";
 import { GoogleAuthProvider, signInAnonymously, signInWithPopup, signOut, type User } from "firebase/auth";
-import { cloudAvailable, emulated, firebase, projectId } from "../firebase.js";
+import { emulated, firebase, projectId } from "../firebase.js";
 import { counterDemo } from "../data/seed.js";
 import { go, href, useLive, useRepo, useRoute, useUser } from "./hooks.js";
 import { loadModelConfig } from "./models.js";
@@ -13,6 +13,7 @@ import { DevicesPage } from "./DevicesPage.js";
 import { ObservePage } from "./ObservePage.js";
 import { ResultsPage } from "./ResultsPage.js";
 import { Landing } from "./Landing.js";
+import { Overview } from "./Overview.js";
 
 export function App() {
   const user = useUser();
@@ -219,78 +220,6 @@ function Shell({ pid, route, user, projects }: { pid: string; route: string[]; u
         </div>
       </aside>
       <main className="main">{page}</main>
-    </div>
-  );
-}
-
-function Overview({ pid, name, features }: { pid: string; name: string; features: { id: string; name: string; description?: string; outputKind: string; latencyBudgetMs: number }[] | undefined }) {
-  const runner = useRunner();
-  const first = features?.find((f) => f.id === "triage") ?? features?.[0];
-  return (
-    <div className="page">
-      <div className="page-head">
-        <div>
-          <h1>{name}</h1>
-          <p className="sub">
-            Pick a feature, run its cases on this browser's Gemini Nano and on the cloud reference, then
-            publish the routing that the evidence supports.
-          </p>
-        </div>
-      </div>
-      {!cloudAvailable && (
-        <div className="banner" style={{ marginBottom: 16 }}>
-          <b>Local mode.</b> On-device runs use the real Gemini Nano in this Chrome; the cloud
-          reference, judge and publishing need a Firebase project with AI Logic.
-        </div>
-      )}
-      {runner.isChrome && runner.availability !== "available" && runner.availability !== "checking" && (
-        <div className="banner" style={{ marginBottom: 16 }}>
-          <span className="dot" />
-          Gemini Nano is <b>{runner.availability}</b> in this browser.{" "}
-          <a className="btn sm" href={href("p", pid, "devices")}>
-            Set up the device runner
-          </a>
-        </div>
-      )}
-      {first && (
-        <div className="card start-here" style={{ marginBottom: 16 }}>
-          <h2>Start here</h2>
-          <ol className="steps">
-            <li>
-              Open <a href={href("p", pid, "f", first.id)}>{first.name}</a> and press <b>Start run</b>. The runners in
-              this tab switch on by themselves and work through the run's jobs: the cloud reference always, and
-              this browser's Gemini Nano when it is available.
-            </li>
-            <li>
-              Open the run to watch the matrix fill in, case by case. When it finishes you get the evidence per
-              model, the Wilson lower bound against τ, and the routing policy it supports.
-            </li>
-            <li>
-              The run page ends with the policy that evidence supports. The live Counter app's Remote Config is owned
-              by the project that published it, so a publish from a new project is refused with the owner's name.
-              The full story behind the live app, with repair and gates, is on the{" "}
-              <a href={href("results")}>results page</a>.
-            </li>
-          </ol>
-        </div>
-      )}
-      <div className="grid-2">
-        {(features ?? []).map((f) => (
-          <a key={f.id} className="card" href={href("p", pid, "f", f.id)}>
-            <div className="card-head">
-              <h2>{f.name}</h2>
-              <span className="chip mono">{f.outputKind}</span>
-            </div>
-            <p className="muted small" style={{ margin: 0 }}>
-              {f.description}
-            </p>
-            <p className="faint small" style={{ marginBottom: 0 }}>
-              latency budget {f.latencyBudgetMs / 1000}s
-            </p>
-          </a>
-        ))}
-        {features && features.length === 0 && <div className="empty">No features yet.</div>}
-      </div>
     </div>
   );
 }
