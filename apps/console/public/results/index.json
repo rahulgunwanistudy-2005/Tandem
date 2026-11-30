@@ -1,0 +1,47 @@
+[
+ {
+  "slug": "apple-accepted",
+  "title": "Apple Foundation Models earns triage on device",
+  "description": "Confirmation run, 4 samples per case: the failure-aware repair v4 against the human prompt v1, on Apple Foundation Models (macOS 27.2, M1) and the cloud reference. v4 passes train, holdout and the no-regression gate and is routed to the device.",
+  "runId": "u3om3R2q1VZlpu3ljYys",
+  "targets": [
+   "ios:afm-27.2",
+   "cloud:gemini-3.5-flash-lite"
+  ],
+  "variantIds": [
+   "v1",
+   "v4"
+  ],
+  "samples": 4
+ },
+ {
+  "slug": "apple-blind-rejected",
+  "title": "A blind cloud rewrite makes the device worse",
+  "description": "A cloud model rewrote the prompt from the train failures. It scores better on the cloud model and worse on Apple's model (68 → 58 of 80); the train gate rejects it.",
+  "runId": "K6mB19XcGk5Yv0DyAVa1",
+  "targets": [
+   "ios:afm-27.2",
+   "cloud:gemini-3.5-flash-lite"
+  ],
+  "variantIds": [
+   "v1",
+   "v2"
+  ],
+  "samples": 2
+ },
+ {
+  "slug": "nano-rejected",
+  "title": "Gemini Nano stays in the cloud",
+  "description": "Confirmation run on Gemini Nano in Chrome 158 (alone on the M1). The same repair lifts Nano from 130 to 136 of 160, but about a quarter of the cases flip between samples, so the lower bound stays under τ and the gate rejects it.",
+  "runId": "kFXfRgC11Kq0fqFY7wdx",
+  "targets": [
+   "chrome:158",
+   "cloud:gemini-3.5-flash-lite"
+  ],
+  "variantIds": [
+   "v1",
+   "v4"
+  ],
+  "samples": 4
+ }
+]

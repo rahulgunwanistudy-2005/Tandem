@@ -11,6 +11,12 @@ result.**
 
 Entry for Google's **#BuildHybridAI 2026** (Firebase AI Logic hybrid inference).
 
+**See the results without signing in:** <https://tandem-hybrid-ai-c67bd.web.app/#/results>. The
+three runs below, exported read-only from production Firestore, recomputed in your browser by the
+same evidence and gate code that guards a publish; click any cell for the raw answer, its source
+(`ON_DEVICE` / `IN_CLOUD`) and latency. A test (`apps/console/test/results.test.ts`) recomputes the
+headline numbers from the same files in CI.
+
 **Live:** console at <https://tandem-hybrid-ai-c67bd.web.app> · sample app Counter at
 <https://tandem-hybrid-ai-c67bd.web.app/counter/> (Firebase Hosting, App Check with reCAPTCHA
 Enterprise, Firebase AI Logic, Remote Config real-time, Cloud Functions v2).

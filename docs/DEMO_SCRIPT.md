@@ -33,6 +33,9 @@ LB_BELOW_TAU)` and four `● cloud` answers. Leave it running.
 
 ## Facts to keep straight on camera
 
+- Judges can check every number without signing in: <https://tandem-hybrid-ai-c67bd.web.app/#/results>
+  (say it in the last shot, and put it in the video description).
+
 - Two on-device models were tested, both on this Mac: Gemini Nano (Chrome 158) and Apple Foundation
   Models (macOS 27.2). Do not imply Android or iPhone results.
 - Only Apple earned the device, and only with the repaired prompt v4. Nano stays in the cloud: the

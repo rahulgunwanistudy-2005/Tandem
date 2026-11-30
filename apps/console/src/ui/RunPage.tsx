@@ -40,7 +40,6 @@ export function RunPage({ pid, fid, rid }: { pid: string; fid: string; rid: stri
   const live = published?.[0];
 
   const progress = useMemo(() => progressOf(jobs ?? []), [jobs]);
-  const cells = useMemo(() => matrix(jobs ?? []), [jobs]);
   const evidence = useMemo(() => evidenceOf(jobs ?? []), [jobs]);
   const targets = useMemo(() => orderTargets(run?.targets ?? []), [run]);
   const tau = { ...DEFAULT_SETTINGS, ...(project?.settings ?? {}) }.tau;
@@ -61,8 +60,6 @@ export function RunPage({ pid, fid, rid }: { pid: string; fid: string; rid: stri
 
   if (!run || !jobs || !cases || !feature) return <div className="page muted">Loading run…</div>;
   const byId = new Map(cases.map((c) => [c.id, c]));
-  const caseIds = [...new Set(jobs.map((j) => j.caseId))].sort();
-  const columns = targets.flatMap((t) => run.variantIds.map((v) => ({ target: t, variantId: v })));
   const settings = { ...DEFAULT_SETTINGS, ...(project?.settings ?? {}), latencyBudgetMs: feature.latencyBudgetMs };
 
   return (
@@ -103,49 +100,7 @@ export function RunPage({ pid, fid, rid }: { pid: string; fid: string; rid: stri
         <RepairCard pid={pid} uid={user.uid} run={run} feature={feature} variants={variants ?? []} cases={cases} jobs={jobs} evidence={evidence} settings={settings} finished={finished} />
       )}
 
-      <div className="card-head" style={{ marginTop: 24 }}>
-        <h2 style={{ margin: 0, fontSize: 15 }}>Matrix</h2>
-        <Legend />
-      </div>
-      <div className="matrix-wrap">
-        <table className="matrix">
-          <thead>
-            <tr>
-              <th>Case</th>
-              {columns.map((c) => (
-                <th key={c.target + c.variantId} className="target">
-                  <span className={`chip ${isDeviceTarget(c.target) ? "device" : "cloud"} mono`}>{c.target}</span>
-                  {run.variantIds.length > 1 && <div className="mono faint small">{c.variantId}</div>}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {caseIds.map((cid) => {
-              const c = byId.get(cid);
-              return (
-                <tr key={cid}>
-                  <td className="case">
-                    <div className="row" style={{ gap: 6 }}>
-                      <span className="mono small">{cid}</span>
-                      {c && <span className="faint small">{c.split}</span>}
-                    </div>
-                    <div className="case-text" title={c?.input.text}>{c?.input.text ?? "(deleted case)"}</div>
-                  </td>
-                  {columns.map((col) => {
-                    const cell = cells.get(cellKey(cid, col.variantId, col.target));
-                    return (
-                      <td key={col.target + col.variantId} className="cell" onClick={() => cell && setOpen(cell)}>
-                        {cell ? <Samples cell={cell} /> : <span className="faint">—</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <MatrixTable jobs={jobs} cases={cases} targets={targets} variantIds={run.variantIds} onOpen={setOpen} />
 
       <Publish pid={pid} fid={fid} rid={rid} feature={feature} evidence={publishable} live={live} variants={variants ?? []} settings={settings} finished={finished} />
 
@@ -154,7 +109,7 @@ export function RunPage({ pid, fid, rid }: { pid: string; fid: string; rid: stri
   );
 }
 
-function Progress({ jobs, targets }: { jobs: Job[]; targets: ModelId[] }) {
+export function Progress({ jobs, targets }: { jobs: Job[]; targets: ModelId[] }) {
   return (
     <div className="grid-3">
       {targets.map((t) => {
@@ -182,7 +137,7 @@ function Progress({ jobs, targets }: { jobs: Job[]; targets: ModelId[] }) {
   );
 }
 
-function Legend() {
+export function Legend() {
   return (
     <div className="legend">
       <span><i className="s pass device" /> pass on device</span>
@@ -193,6 +148,61 @@ function Legend() {
       <span><i className="s judge" /> awaiting judge</span>
       <span><i className="s queued" /> queued</span>
     </div>
+  );
+}
+
+/** The case × (target, variant) matrix; each cell shows every sample. */
+export function MatrixTable({ jobs, cases, targets, variantIds, onOpen }: { jobs: Job[]; cases: Case[]; targets: ModelId[]; variantIds: string[]; onOpen: (c: Cell) => void }) {
+  const cells = useMemo(() => matrix(jobs), [jobs]);
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  const caseIds = [...new Set(jobs.map((j) => j.caseId))].sort();
+  const columns = targets.flatMap((t) => variantIds.map((v) => ({ target: t, variantId: v })));
+  return (
+    <>
+      <div className="card-head" style={{ marginTop: 24 }}>
+        <h2 style={{ margin: 0, fontSize: 15 }}>Matrix</h2>
+        <Legend />
+      </div>
+      <div className="matrix-wrap">
+        <table className="matrix">
+          <thead>
+            <tr>
+              <th>Case</th>
+              {columns.map((c) => (
+                <th key={c.target + c.variantId} className="target">
+                  <span className={`chip ${isDeviceTarget(c.target) ? "device" : "cloud"} mono`}>{c.target}</span>
+                  {variantIds.length > 1 && <div className="mono faint small">{c.variantId}</div>}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {caseIds.map((cid) => {
+              const c = byId.get(cid);
+              return (
+                <tr key={cid}>
+                  <td className="case">
+                    <div className="row" style={{ gap: 6 }}>
+                      <span className="mono small">{cid}</span>
+                      {c && <span className="faint small">{c.split}</span>}
+                    </div>
+                    <div className="case-text" title={c?.input.text}>{c?.input.text ?? "(deleted case)"}</div>
+                  </td>
+                  {columns.map((col) => {
+                    const cell = cells.get(cellKey(cid, col.variantId, col.target));
+                    return (
+                      <td key={col.target + col.variantId} className="cell" onClick={() => cell && onOpen(cell)}>
+                        {cell ? <Samples cell={cell} /> : <span className="faint">—</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -239,7 +249,7 @@ const REASON_TEXT: Record<string, string> = {
   INTEGRITY_FAILURES: "Integrity failures",
 };
 
-function EvidenceTable({ evidence, settings }: { evidence: Evidence[]; settings: Settings }) {
+export function EvidenceTable({ evidence, settings }: { evidence: Evidence[]; settings: Settings }) {
   if (evidence.length === 0) return <p className="faint small">No finished samples yet.</p>;
   return (
     <table>
@@ -369,7 +379,7 @@ function Publish({ pid, fid, rid, feature, evidence, live, variants, settings, f
   );
 }
 
-function CellDrawer({ cell, testCase, onClose }: { cell: Cell; testCase: Case | undefined; jobs: Job[]; onClose: () => void }) {
+export function CellDrawer({ cell, testCase, onClose }: { cell: Cell; testCase: Case | undefined; jobs: Job[]; onClose: () => void }) {
   const [i, setI] = useState(0);
   const j = cell.jobs[Math.min(i, cell.jobs.length - 1)];
   useEffect(() => {

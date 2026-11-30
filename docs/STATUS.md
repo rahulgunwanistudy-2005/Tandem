@@ -110,6 +110,19 @@ Open questions for Rahul are in the "Blocked" section.
 - **Bug found by running it:** every AI Logic cloud error was classified `QUOTA` (a bare `/rate/`
   matched "gene**rate**Content" in the URL). Fixed in core with a regression test on the real message.
 
+## Done (Nov 30, night): public results, screenshots, Remote Config ownership
+
+- **Public results page** `#/results` (no sign-in): the Apple confirmation run, the rejected blind
+  rewrite and the Nano confirmation run, exported read-only from production Firestore into
+  `apps/console/public/results/` (lease owners and creator uids stripped), rendered with the same
+  `evidenceOf` / `gateRun` / matrix code as the run page, with the per-sample drawer. Linked from
+  the sign-in card. `results.test.ts` recomputes the headline numbers from those files (44 console
+  tests).
+- **README screenshots** (`docs/img/`): the accepted Apple run, the rejected blind rewrite, and
+  Counter for Mac switching routes live. Rendered at 2× from the production page markup and the
+  real Counter log.
+- **Remote Config ownership** in `publishPolicy` (below). 29 function tests.
+
 ## Done (Nov 30, evening): Nano re-run with repair v2
 
 - macOS 27 now blocks reading Chrome's data folder, so the scratch-profile clone no longer works;

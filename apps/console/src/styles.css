@@ -197,3 +197,20 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .spark-col i { display: block; width: 100%; }
 .spark-col i.device { background: var(--device); }
 .spark-col i.cloud { background: var(--cloud); opacity: .7; }
+
+/* Public results page (no sign-in) */
+.results { height: 100%; overflow-y: auto; overflow-x: hidden; }
+.results .card { overflow-x: auto; }
+.results-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 12px 32px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.results-head .brand { color: inherit; text-decoration: none; }
+.results h1 { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
+.results details { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.results details summary { cursor: pointer; }
+.results details pre { margin: 10px 0 0; white-space: pre-wrap; max-height: none; }
+@media (max-width: 720px) {
+  .results-head { padding: 12px 16px; }
+  .results .page { padding: 20px 16px 48px; }
+  .results .tabs { overflow-x: auto; }
+  .results .tab { white-space: nowrap; }
+  .results-tag { display: none; }
+}
