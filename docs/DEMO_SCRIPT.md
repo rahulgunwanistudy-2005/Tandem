@@ -24,7 +24,7 @@ LB_BELOW_TAU)` and four `● cloud` answers. Leave it running.
 | --------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0:00–0:15 | Counter for Mac terminal, `● cloud` lines   | "Hybrid inference gives your app a fallback. It doesn't tell you whether the on-device model is _good enough_ for your prompt. Right now this app sends every message to the cloud. Tandem decides that with a test, not a guess."                                                          |
 | 0:15–0:40 | Console → Triage run `K6mB19Xc`, matrix     | "Tandem runs every case on the real on-device models (Apple's Foundation Models on this Mac, Gemini Nano in Chrome) and on a cloud reference. An answer that came from the cloud during a device job is an integrity failure, never a pass."                                                |
-| 0:40–1:00 | Evidence table                              | "Apple's model passes 68 of 80; Nano 51, and too slow. Tandem routes on the 95% Wilson lower bound, not the average: 0.76 is under τ = 0.85, so this stays in the cloud, and the policy says why."                                                                                          |
+| 0:40–1:00 | Evidence table                              | "Apple's model passes 68 of 80; Nano 51 (and 68 when it had the chip to itself). Tandem routes on the 95% Wilson lower bound, not the average: 0.76 is under τ = 0.85, so this stays in the cloud, and the policy says why."                                                                |
 | 1:00–1:25 | Gates panel, v2 row                         | "Ask a cloud model to rewrite the prompt and it looks better, and scores better on the cloud, but on Apple it drops from 68 to 58. On Nano, 51 to 39. The gates reject both. Judged by a cloud model alone, both ship."                                                                     |
 | 1:25–1:55 | Run `u3om3R2q`: evidence + gates "Accepted" | "So Tandem's repair is failure-aware: per-field failures, the rules the device already gets right are protected, minimal edits, three candidates. One came close; a fresh 4-sample confirmation run decided: 151 of 160 on Apple, train, holdout and no regression on the cloud. Accepted." |
 | 1:55–2:25 | **Publish** → cut to the Mac terminal       | "Publish. A Cloud Function writes the policy into Remote Config. Watch the app: _'triage policy applied — no release'_. Press Enter: every message now says **on device**, prompt v4, about 1.4 seconds — on the Mac's own model, with the cloud as the verified fallback."                 |
@@ -35,7 +35,10 @@ LB_BELOW_TAU)` and four `● cloud` answers. Leave it running.
 
 - Two on-device models were tested, both on this Mac: Gemini Nano (Chrome 158) and Apple Foundation
   Models (macOS 27.2). Do not imply Android or iPhone results.
-- Only Apple earned the device, and only with the repaired prompt v4. Nano stays in the cloud.
+- Only Apple earned the device, and only with the repaired prompt v4. Nano stays in the cloud: the
+  same repair lifted it to 136/160 but ~25% of cases flip between samples (LB 0.786 < 0.85).
+- Do not publish from the Nano project (`Vg36AiNk`): Remote Config has one parameter per feature,
+  so it would replace Apple's live route.
 - The Apple numbers are in the Apple Counter project (`PDU9JLO5OdJPGFu5IaTj`), the Nano numbers in
   the first project; the README table has both.
 - The Mac Counter polls Remote Config every 10 s (no real-time stream without the web SDK), so the
