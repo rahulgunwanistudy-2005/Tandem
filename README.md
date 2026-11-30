@@ -17,32 +17,53 @@ Enterprise, Firebase AI Logic, Remote Config real-time, Cloud Functions v2).
 
 ## What it found on real hardware (Nov 30, 2026)
 
-Every number below comes from real runs on the production project: Gemini Nano in Chrome 158 on an
-Apple M1 (8 GB) through Firebase AI Logic `ONLY_ON_DEVICE`, and `gemini-3.5-flash-lite` through AI
-Logic `ONLY_IN_CLOUD`. Counter's triage feature, 40 hand-written cases × 2 samples per target.
+Every number below comes from real runs on the production project, on **two on-device models on
+the same Apple M1 (8 GB)**:
 
-| Prompt                     | Target                        | Passes | Wilson LB₉₅ | p50 / p95     | Flaky | Integrity failures | Route          |
-| -------------------------- | ----------------------------- | ------ | ----------- | ------------- | ----- | ------------------ | -------------- |
-| v1 (human)                 | Gemini Nano, Chrome 158       | 51/80  | 0.528       | 3.4 s / 5.5 s | 43%   | 0                  | cloud — LB < τ |
-| v2 (cloud repair for Nano) | Gemini Nano, Chrome 158       | 39/80  | 0.381       | 3.5 s / 5.0 s | 38%   | 0                  | **rejected**   |
-| v1 (human)                 | gemini-3.5-flash-lite (cloud) | 71/80  | 0.800       | 1.2 s / 1.4 s | 3%    | 0                  | reference      |
-| v2 (cloud repair for Nano) | gemini-3.5-flash-lite (cloud) | 72/80  | 0.815       | 1.2 s / 1.4 s | 0%    | 0                  | reference      |
+- **Gemini Nano** in Chrome 158, through Firebase AI Logic `ONLY_ON_DEVICE`;
+- **Apple Foundation Models** (the on-device `SystemLanguageModel`, macOS 27.2.1), through the
+  Tandem Apple runner ([`apps/apple-runner`](apps/apple-runner));
 
-- `gemini-4-hydrogen`, shown only the **train** failures, rewrote the prompt for Nano (shorter,
-  numbered rules, explicit language codes). It looked better and scored slightly better on the
-  cloud model, but it made Nano **worse**: 39/80 against 51/80. The train gate rejected it
-  (21/52 on train, LB 0.282 < τ 0.85), so it never reached a policy. Without the test, that prompt
-  ships.
+with `gemini-3.5-flash-lite` through AI Logic `ONLY_IN_CLOUD` as the cloud reference in each run.
+Counter's triage feature, 40 hand-written cases × 2 samples per target, the same deterministic
+checks for every target.
+
+| Prompt                      | Target                              | Passes | Wilson LB₉₅ | p50 / p95     | Flaky | Integrity failures | Route          |
+| --------------------------- | ----------------------------------- | ------ | ----------- | ------------- | ----- | ------------------ | -------------- |
+| v1 (human)                  | Gemini Nano, Chrome 158             | 51/80  | 0.528       | 3.4 s / 5.5 s | 43%   | 0                  | cloud — LB < τ |
+| v2 (cloud repair for Nano)  | Gemini Nano, Chrome 158             | 39/80  | 0.381       | 3.5 s / 5.0 s | 38%   | 0                  | **rejected**   |
+| v1 (human)                  | gemini-3.5-flash-lite (cloud)       | 71/80  | 0.800       | 1.2 s / 1.4 s | 3%    | 0                  | reference      |
+| v2 (cloud repair for Nano)  | gemini-3.5-flash-lite (cloud)       | 72/80  | 0.815       | 1.2 s / 1.4 s | 0%    | 0                  | reference      |
+| v1 (human)                  | Apple Foundation Models, macOS 27.2 | 68/80  | 0.756       | 1.5 s / 1.6 s | 0%    | 0                  | cloud — LB < τ |
+| v2 (cloud repair for Apple) | Apple Foundation Models, macOS 27.2 | 58/80  | 0.619       | 1.7 s / 1.8 s | 0%    | 0                  | **rejected**   |
+| v1 (human)                  | gemini-3.5-flash-lite (cloud)       | 71/80  | 0.800       | 1.3 s / 1.7 s | 3%    | 0                  | reference      |
+| v2 (cloud repair for Apple) | gemini-3.5-flash-lite (cloud)       | 74/80  | 0.846       | 1.3 s / 1.5 s | 5%    | 0                  | reference      |
+
+- **Apple's model is the better on-device model for this prompt**: 68/80 against Nano's 51/80,
+  p95 1.6 s against 5.5 s, and almost no sample-to-sample flips (0–3% against 43%). An earlier
+  Apple run gave 67/80 (LB 0.742), so the number is stable. It still does not earn the device at
+  τ = 0.85 (LB 0.756), so triage stays in the cloud on both — and the reason is in the policy.
+- **The repair loop made the device model worse, twice.** `gemini-4-hydrogen`, shown only the
+  **train** failures, rewrote the prompt for each device model. Both rewrites scored as well or
+  better on the cloud model (72/80 and 74/80), and both made the device they were written for
+  worse: Nano 51 → 39, Apple 68 → 58. The train gate rejected both (Nano 21/52, LB 0.282; Apple
+  38/52, LB 0.597), so neither reached a policy. Judged by a cloud model alone, both prompts ship.
 - On Nano, 43% of cases got a pass on one sample and a fail on the other; a single sample hides
-  that.
+  that. Apple's model was close to deterministic on the same cases.
 - The compiled policy (v1: `chrome:158 → ONLY_IN_CLOUD, LB_BELOW_TAU`) was published through the
   `publishPolicy` function into Remote Config, and the running Counter app applied it through
   real-time updates **about 3 seconds later, with no reload and no release**.
-- The reply feature (16 cases with rubrics, judged by `gemini-3.8-flash`): Nano 1/32, the cloud
-  reference 5/32. The judge is strict, and right: the v1 prompt never asks for what the rubrics
-  require, and the cloud model once answered an English customer in Danish.
+- The reply feature (16 cases with rubrics, judged by `gemini-3.8-flash`): Nano 1/32, Apple 4/32,
+  the cloud reference 5/32 and 9/32 in the two runs. The judge is strict, and right: the v1 prompt
+  never asks for what the rubrics require, and the cloud model once answered an English customer
+  in Danish.
 
-Only Chrome (web) has been tested on a real device so far; Android and iOS runners are not built.
+**Integrity on both devices.** Chrome jobs are pinned `ONLY_ON_DEVICE` and an answer whose
+`inferenceSource` is not `ON_DEVICE` fails. Apple jobs run in a helper that only ever constructs
+`SystemLanguageModel` and has no network code; macOS 27's Private Cloud Compute model is a
+different type it never touches. 0 integrity failures in every run above.
+
+Android was not tested: the phone on hand (Moto G85) is not on Google's Gemini Nano device list.
 
 ## The loop
 
@@ -72,7 +93,8 @@ A perfect 20/20 does **not** earn the device (LB 0.839); 30/30 does (LB 0.886). 
 always route to cloud. Why Wilson: [ADR 0002](docs/adr/0002-wilson-lower-bound.md).
 
 **Integrity check.** Device jobs run with `ONLY_ON_DEVICE`; a result whose `inferenceSource` is not
-`ON_DEVICE` (iOS: `modelVersion` is not the system model) is an `INTEGRITY_CLOUD_ANSWER` failure —
+`ON_DEVICE` (Apple: anything but the on-device `SystemLanguageModel` session) is an
+`INTEGRITY_CLOUD_ANSWER` failure —
 a silent cloud fallback can never count as an on-device pass
 ([`checks.ts`](packages/core/src/checks.ts)).
 
@@ -119,9 +141,10 @@ after 7 days. [ADR 0005](docs/adr/0005-no-content-in-telemetry.md).
 | [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe        | live; real Gemini Nano + AI Logic cloud — 35 tests     |
 | [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                  | live at `/counter/`; real-time policy updates verified |
 | [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases         | deployed (us-central1) — 25 tests                      |
+| [`apps/apple-runner/`](apps/apple-runner)       | Apple Foundation Models runner (Swift helper + the shared lease queue and checks) | real runs on macOS 27.2 — 8 tests                      |
 | `apps/android/`, `apps/ios/`                    | runtime SDKs with verified fallback                                               | not started                                            |
 
-Architecture decisions: [`docs/adr/`](docs/adr). Platform API notes (verified Nov 25, 2026):
+Architecture decisions: [`docs/adr/`](docs/adr). Platform API notes (verified Nov 25, Apple re-verified Nov 30, 2026):
 [`docs/PLATFORM_NOTES.md`](docs/PLATFORM_NOTES.md).
 
 ## Develop
@@ -131,6 +154,13 @@ pnpm install
 pnpm lint && pnpm typecheck
 pnpm --filter @tandem/core test:coverage
 pnpm --filter @tandem/firebase test:rules   # Firestore emulator; needs Java 21+
+```
+
+Apple runner (macOS 27+, Apple Intelligence on, Xcode 27):
+
+```bash
+pnpm --filter @tandem/apple-runner build
+node apps/apple-runner/dist/main.mjs --pair <code>   # code: console → Devices & runner → Pair
 ```
 
 `firebase.json` and web Firebase config are public by design; no API keys or secrets are committed

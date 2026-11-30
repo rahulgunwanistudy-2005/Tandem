@@ -21,8 +21,9 @@ test result.
 
 ## What it does
 
-1. **Test on real devices.** The console runs a feature's cases on the real Gemini Nano in Chrome
-   (`ONLY_ON_DEVICE`) and on a cloud reference (`ONLY_IN_CLOUD`), k samples each. Any device-job
+1. **Test on real devices.** Runners execute a feature's cases on the real on-device models —
+   Gemini Nano in Chrome (`ONLY_ON_DEVICE`) and Apple Foundation Models on macOS — and on a cloud
+   reference (`ONLY_IN_CLOUD`), k samples each. Any device-job
    answer that AI Logic reports as coming from the cloud is an integrity failure, never a pass.
 2. **Judge.** Deterministic checks (JSON schema, equality, regex), plus a cloud judge for rubric
    cases, cached by output hash.
@@ -38,19 +39,25 @@ test result.
 
 ## What we found on real hardware
 
-On a real M1 with Chrome 158, the triage prompt passed 51/80 on Gemini Nano (Wilson LB 0.53) against
-71/80 on gemini-3.5-flash-lite, so Tandem kept it in the cloud. The cloud repair model's rewrite
-scored slightly _better_ on the cloud model (72/80) but _worse_ on Nano (39/80); the gates rejected
-it. Without testing on the device, that prompt ships. A published policy reached the running app in
-about three seconds, with no release.
+We tested two on-device models on the same M1: Gemini Nano in Chrome 158 and Apple Foundation
+Models on macOS 27.2. On the triage prompt, Nano passed 51/80 (Wilson LB 0.53, 43% of cases flipped
+between samples) and Apple's model 68/80 (LB 0.76, p95 1.6 s, almost deterministic), against
+71/80 for gemini-3.5-flash-lite. Neither cleared τ = 0.85, so Tandem kept triage in the cloud and
+wrote the reason into the policy. Then the repair loop: a cloud model rewrote the prompt for each
+device. Both rewrites scored as well or better on the cloud model (72/80, 74/80) and both made the
+device they were written for worse (Nano 51 → 39, Apple 68 → 58). The gates rejected both. Judged
+by a cloud model alone, both prompts ship. A published policy reached the running app in about
+three seconds, with no release.
 
 ## How we built it
 
 TypeScript monorepo. `packages/core` is a pure engine (checks, Wilson/Newcombe statistics, policy
 compiler, repair gates, rollback; 117 tests, 100% line coverage). `packages/runtime-web` is
 `tandem.generate()` on Firebase AI Logic with verified fallback, Remote Config real-time and
-telemetry (74 tests, including a property test). The console (Vite + React) is also the on-device
-runner, with transactional job leases in Firestore. Cloud Functions v2 handle publishing, pairing,
+telemetry (74 tests, including a property test). The console (Vite + React) is also the Chrome on-device
+runner, with transactional job leases in Firestore. The Apple runner is a Swift helper on Apple's
+`SystemLanguageModel` (the feature's JSON schema becomes a dynamic generation schema, so both
+devices get constrained decoding) driven by the same lease queue and checks. Cloud Functions v2 handle publishing, pairing,
 lease reaping, telemetry aggregation and rollback. App Check (reCAPTCHA Enterprise) protects AI
 Logic and the callable functions. Firestore rules enforce the lease state machine and a field
 allowlist that makes telemetry content-free.
@@ -61,16 +68,20 @@ allowlist that makes telemetry content-free.
   Tandem measures it rather than hiding it.
 - Nano is non-deterministic: 43% of triage cases flipped between two samples. Single-sample
   evaluation would have been misleading.
+- The Firebase Apple SDK changed under us: version 13 removed the interim Foundation Models
+  integration, and Firebase now plugs Gemini into Apple's own `LanguageModelSession`. On Apple the
+  on-device side is Apple's `SystemLanguageModel`, so that is what the Apple runner tests.
 - Production differs from the emulator: composite indexes, service-account roles and App Check
   enforcement all surfaced only against the real project, and are recorded in
   `docs/PLATFORM_NOTES.md`.
 
 ## What's next
 
-Android and iOS runners (the shared contracts and policy format are ready), a τ dial with a Pareto
+An Android runner (the phone we had is not on the Gemini Nano device list), the runtime SDK on
+Apple with `GeminiLanguageModel` as the cloud side, a τ dial with a Pareto
 view of cost against quality, and custom-signal canaries in Remote Config.
 
 ## Built with
 
 firebase-ai-logic, gemini-nano, gemini, remote-config, cloud-functions, firestore, app-check,
-firebase-hosting, typescript, react, vite
+firebase-hosting, apple-foundation-models, swift, typescript, react, vite

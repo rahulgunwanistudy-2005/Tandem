@@ -112,25 +112,43 @@ onDeviceExtension?.warmUp()
 - TODO (on hardware): confirm exception class names that carry `ErrorCode`; confirm whether on-device
   honours `responseSchema` (docs page `hybrid/android/generate-structured-output`).
 
-## iOS — Swift (Firebase iOS SDK ≥ 12.13.0, SPM only; products `FirebaseAILogic`, `FirebaseAppCheck`)
+## Apple — Swift (re-verified 2026-11-30 on macOS 27.2.1, Xcode 27.2, firebase-ios-sdk 13.2.0)
+
+**The Nov 25 notes for Apple are obsolete.** firebase-ios-sdk **13.0.0 removed**
+`GenerativeModelSession`, `SystemLanguageModel`, `HybridModel` and the interim Foundation Models
+integration (CHANGELOG 13.0.0). The module is now `FirebaseAILogic`. Firebase now plugs Gemini
+_into Apple's_ framework instead:
 
 ```swift
+import FoundationModels
+import FirebaseAILogic
 let ai = FirebaseAI.firebaseAI(backend: .googleAI())
-let system = FirebaseAI.SystemLanguageModel.default
-let deviceOnly = ai.generativeModelSession(model: system)                 // ONLY_ON_DEVICE
-let hybrid = ai.generativeModelSession(model: .hybridModel(primary: system,
-                                       secondary: ai.geminiModel(name: "gemini-3.5-flash-lite")))
-let r = try await deviceOnly.respond(to: prompt)
-r.content; r.rawResponse.modelVersion  // "apple-foundation-models-system-language-model" when on-device
-switch system.availability { case .available, .unavailable(.deviceNotEligible),
-  .unavailable(.appleIntelligenceNotEnabled), .unavailable(.modelNotReady), .unavailable(_) }
-// options: .hybrid(gemini: GenerationConfig(...), foundationModels: FirebaseAI.GenerationOptions(temperature:))
+let cloud = ai.geminiLanguageModel(name: "gemini-3.5-flash-lite")   // conforms to Apple's LanguageModel (iOS/macOS 27+)
+let device = LanguageModelSession(model: SystemLanguageModel.default, instructions: system)
+let remote = LanguageModelSession(model: cloud, instructions: system)
 ```
 
-- Text only on-device. 4096 tokens shared by input + output. Foreground only. Apple Intelligence
-  must be enabled. Sessions keep history → Tandem creates a **fresh session per job**.
-- App Check debug: `AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())` **before**
-  `FirebaseApp.configure()`.
+So on Apple the on-device side of hybrid inference _is_ Apple's `SystemLanguageModel`, and the
+fallback choice is the app's (Tandem's policy). Verified in the macOS 27.2 SDK swiftinterface:
+
+- `SystemLanguageModel.default.availability`: `.available` or
+  `.unavailable(.deviceNotEligible | .appleIntelligenceNotEnabled | .modelNotReady)`.
+- `LanguageModelSession(model:instructions:)`; `respond(to:)` and
+  `respond(to:schema: GenerationSchema, options:)` → `Response<GeneratedContent>`;
+  `GeneratedContent.jsonString`.
+- `DynamicGenerationSchema(name:properties:)`, `(name:anyOf: [String])`, `(type:)`,
+  `(arrayOf:)`; `Property(name:schema:isOptional:)`; `representNilExplicitlyInGeneratedContent:
+true` makes optional fields come back as `null`. `GenerationSchema(root:dependencies:)`.
+- `LanguageModelSession.GenerationError`: `exceededContextWindowSize`, `assetsUnavailable`,
+  `guardrailViolation`, `unsupportedGuide`, `unsupportedLanguageOrLocale`, `decodingFailure`,
+  `rateLimited`.
+- **macOS 27 also has `PrivateCloudComputeLanguageModel`**, Apple's server model, a separate
+  type. Tandem's Apple runner only constructs `SystemLanguageModel` and its helper has no network
+  code, which is what makes its `ON_DEVICE` label true by construction.
+- Measured on the M1: first call about 4.5 s (model load), then about 1.3–1.6 s per triage job
+  with schema-constrained decoding. Sessions keep history, so the runner opens one per job.
+- `ios:` in a Tandem model id means "Apple platforms"; the Mac runner reports `ios:afm-27.2`
+  (the system model ships with the OS release).
 
 ## App Check
 

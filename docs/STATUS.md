@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-30 05:00 IST._
+_Last updated: 2026-11-30 12:00 IST._
 
 ## Clock
 
@@ -110,6 +110,21 @@ Open questions for Rahul are in the "Blocked" section.
 - **Bug found by running it:** every AI Logic cloud error was classified `QUOTA` (a bare `/rate/`
   matched "gene**rate**Content" in the URL). Fixed in core with a regression test on the real message.
 
+## Done (Nov 30, Apple)
+
+- **Second on-device platform: Apple Foundation Models** on this M1 (macOS 27.2.1, Xcode 27.2).
+  `apps/apple-runner`: Swift helper `tandem-afm` (only `SystemLanguageModel`, no network code;
+  JSON schema → `DynamicGenerationSchema` for constrained decoding) + a Node runner that reuses the
+  console's lease queue, catalog and `@tandem/core` checks unchanged. Paired through
+  `claimPairing` like any device. 8 tests (integrity mapping, protocol, ordering).
+- Firebase Apple SDK 13 removed the interim Foundation Models API recorded on Nov 25; the Apple
+  section of `PLATFORM_NOTES.md` is rewritten from the 13.2.0 source and the macOS 27.2 SDK.
+- Real runs (Counter project 2, `PDU9JLO5OdJPGFu5IaTj`): triage Apple v1 **68/80** (LB 0.756,
+  p95 1.6 s, 0% flaky; an earlier run 67/80, LB 0.742), cloud 71/80. Repair v2 for Apple: Apple
+  **58/80**, cloud 74/80 — **rejected at train** (38/52, LB 0.597). Reply: Apple 4/32, cloud 9/32.
+- Android: the Moto G85 is not on Google's ML Kit GenAI device list, so there is no Android run.
+- README, demo script and Devpost text carry both devices.
+
 ## Done (Nov 29–30, production)
 
 - Firebase project **`tandem-hybrid-ai-c67bd`** (Blaze, ₹450 budget alert): Auth (anonymous +
@@ -132,14 +147,11 @@ Open questions for Rahul are in the "Blocked" section.
 
 1. **Record the video** from `docs/DEMO_SCRIPT.md` (≤ 3 min) and upload it.
 2. **Submit on Devpost** with `docs/SUBMISSION.md` by **Nov 30 18:00 IST** (hard: Dec 1 03:30 IST).
-3. Second platform if time allows (Android runner needs a Gemini Nano phone; Apple Foundation
-   Models needs Xcode 26). Until then the README says only Chrome was tested on a real device.
-4. A reply-feature repair run; τ dial + Pareto on the policy page.
+3. After submission: Apple runtime SDK (`GeminiLanguageModel` as the cloud side), τ dial + Pareto.
 
 ## Blocked (needs Rahul)
 
 1. The video recording and the Devpost submission (only the entrant can do these).
-2. Second platform hardware: which Android phone with Gemini Nano, or install Xcode 26?
 
 ## Decisions
 
@@ -159,3 +171,9 @@ Open questions for Rahul are in the "Blocked" section.
   (CLI deploy blocked by a quota-project error); budget in INR. Both in `PLATFORM_NOTES.md`.
 - **D9 — web is the one tested platform.** The cut ladder allows dropping iOS; Android also lacks
   hardware. The README states it plainly rather than implying cross-platform results.
+- **D10 — Apple runner = Swift inference helper + shared TypeScript runner.** The deterministic
+  checks stay one implementation (`@tandem/core`) for every device instead of a Swift port, and
+  the helper's lack of network code is what makes its `ON_DEVICE` label true.
+- **D11 — Apple runs in a second Counter project.** A reboot wiped the scratch browser profile that
+  was the first project's member; adding a member by hand in Firestore was declined, so a fresh
+  guest created a new Counter demo with the same 40 cases.
