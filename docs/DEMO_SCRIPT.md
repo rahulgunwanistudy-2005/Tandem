@@ -6,7 +6,8 @@ precomputed.
 
 ## Before recording (10 minutes)
 
-1. Tab 1: <https://tandem-hybrid-ai-c67bd.web.app> → sign in as the guest that owns the Apple
+1. Tab 1: <https://tandem-hybrid-ai-c67bd.web.app> → (signed out you get the landing page; **Sign in**)
+   → sign in as the guest that owns the Apple
    project (`PDU9JLO5OdJPGFu5IaTj`; the built-in browser tab is already signed in) → Triage.
 2. Tab 2: <https://tandem-hybrid-ai-c67bd.web.app/counter/> (the web Counter, Chrome).
    Tab 3: <https://tandem-hybrid-ai-c67bd.web.app/#/results> (public results, for the last shot).

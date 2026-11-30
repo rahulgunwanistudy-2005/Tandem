@@ -8,7 +8,7 @@ route each model through Remote Config — with no app release.
 **Links**
 
 - Results from real runs, no sign-in: https://tandem-hybrid-ai-c67bd.web.app/#/results
-- Live console: https://tandem-hybrid-ai-c67bd.web.app
+- Live site and console: https://tandem-hybrid-ai-c67bd.web.app (landing page; "Sign in" opens the console)
 - Live sample app (Counter): https://tandem-hybrid-ai-c67bd.web.app/counter/
 - Code (Apache-2.0): https://github.com/rahulgunwanistudy-2005/Tandem
 - Video: _(add after upload)_

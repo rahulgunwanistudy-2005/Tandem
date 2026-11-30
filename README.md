@@ -11,13 +11,15 @@ result.**
 
 Entry for Google's **#BuildHybridAI 2026** (Firebase AI Logic hybrid inference).
 
+![Tandem landing page: "Ship on-device AI only where it has earned it", with the real console run framed below.](docs/img/landing.png)
+
 **See the results without signing in:** <https://tandem-hybrid-ai-c67bd.web.app/#/results>. The
 three runs below, exported read-only from production Firestore, recomputed in your browser by the
 same evidence and gate code that guards a publish; click any cell for the raw answer, its source
 (`ON_DEVICE` / `IN_CLOUD`) and latency. A test (`apps/console/test/results.test.ts`) recomputes the
 headline numbers from the same files in CI.
 
-**Live:** console at <https://tandem-hybrid-ai-c67bd.web.app> · sample app Counter at
+**Live:** <https://tandem-hybrid-ai-c67bd.web.app> (landing page; **Sign in** opens the console) · sample app Counter at
 <https://tandem-hybrid-ai-c67bd.web.app/counter/> (Firebase Hosting, App Check with reCAPTCHA
 Enterprise, Firebase AI Logic, Remote Config real-time, Cloud Functions v2).
 
@@ -190,17 +192,17 @@ after 7 days. [ADR 0005](docs/adr/0005-no-content-in-telemetry.md).
 
 ## Repository
 
-| Path                                            | What                                                                                       | State                                                   |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| [`contracts/`](contracts)                       | JSON Schemas for every data shape + golden fixtures                                        | done                                                    |
-| [`packages/core/`](packages/core)               | pure TS engine: checks, Wilson, compiler, repair gates, budgets, rollback, Pareto          | done — 117 tests, 100% lines                            |
-| [`firebase/`](firebase)                         | Firestore rules (lease state machine, telemetry allowlist), indexes, RC template           | done — 20 emulator tests                                |
-| [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry                    | done — 75 tests, 100% lines                             |
-| [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe, public results | live; real Gemini Nano + AI Logic cloud — 44 tests      |
-| [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                           | live at `/counter/`; real-time policy updates verified  |
-| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases                  | deployed (us-central1) — 31 tests                       |
-| [`apps/apple-runner/`](apps/apple-runner)       | Apple runner (Swift helper + shared lease queue/checks) and Counter for Mac                | real runs on macOS 27.2; live route on device — 8 tests |
-| Android, iOS                                    | runtime SDKs for phones                                                                    | not built: Apple's model is tested on macOS instead     |
+| Path                                            | What                                                                                                 | State                                                   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| [`contracts/`](contracts)                       | JSON Schemas for every data shape + golden fixtures                                                  | done                                                    |
+| [`packages/core/`](packages/core)               | pure TS engine: checks, Wilson, compiler, repair gates, budgets, rollback, Pareto                    | done — 117 tests, 100% lines                            |
+| [`firebase/`](firebase)                         | Firestore rules (lease state machine, telemetry allowlist), indexes, RC template                     | done — 20 emulator tests                                |
+| [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry                              | done — 75 tests, 100% lines                             |
+| [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe, public landing + results | live; real Gemini Nano + AI Logic cloud — 47 tests      |
+| [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                                     | live at `/counter/`; real-time policy updates verified  |
+| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases                            | deployed (us-central1) — 31 tests                       |
+| [`apps/apple-runner/`](apps/apple-runner)       | Apple runner (Swift helper + shared lease queue/checks) and Counter for Mac                          | real runs on macOS 27.2; live route on device — 8 tests |
+| Android, iOS                                    | runtime SDKs for phones                                                                              | not built: Apple's model is tested on macOS instead     |
 
 Architecture decisions: [`docs/adr/`](docs/adr). Platform API notes (verified Nov 25, Apple re-verified Nov 30, 2026):
 [`docs/PLATFORM_NOTES.md`](docs/PLATFORM_NOTES.md).

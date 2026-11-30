@@ -110,6 +110,19 @@ Open questions for Rahul are in the "Blocked" section.
 - **Bug found by running it:** every AI Logic cloud error was classified `QUOTA` (a bare `/rate/`
   matched "gene**rate**Content" in the URL). Fixed in core with a regression test on the real message.
 
+## Done (Dec 1, early): public landing page
+
+- **Landing page** (`apps/console/src/ui/Landing.tsx`), after the Metafi SaaS layout on Dribbble,
+  light, with the console's two signal colours only: grid hero, the real console in a browser frame
+  with the 151/160 proof card and the Counter for Mac output, a "how it works" bento (six real matrix
+  rows, Wilson LB bars, integrity check, gates, Remote Config publish, telemetry fields from the
+  schema), the three public runs, and a closing call to the results.
+- Routing: signed-out visitors at `#/` get the landing page, `#/home` always shows it, `#/signin`
+  is the sign-in card; signed-in users still go straight to their project (checked on the demo
+  tab). Every number on the page lives in `landingFacts.ts` and `test/landing.test.ts` recomputes
+  each one, and the matrix rows, from the published snapshots (console: 47 tests).
+- Screenshot `docs/img/landing.png` for the README and Devpost gallery. Deployed.
+
 ## Done (Nov 30, night): public results, screenshots, Remote Config ownership
 
 - **Public results page** `#/results` (no sign-in): the Apple confirmation run, the rejected blind
