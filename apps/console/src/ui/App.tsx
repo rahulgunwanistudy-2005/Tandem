@@ -50,12 +50,15 @@ function SignIn() {
           publish per-model routing through Remote Config.
         </p>
         <div className="stack" style={{ marginTop: 20 }}>
-          <button className="btn primary" onClick={() => signInWithPopup(auth, new GoogleAuthProvider()).catch((e: Error) => setErr(e.message))}>
-            Continue with Google
-          </button>
-          <button className="btn" onClick={() => signInAnonymously(auth).catch((e: Error) => setErr(e.message))}>
+          <button className="btn primary" onClick={() => signInAnonymously(auth).catch((e: Error) => setErr(e.message))}>
             Continue as guest
           </button>
+          <button className="btn" onClick={() => signInWithPopup(auth, new GoogleAuthProvider()).catch((e: Error & { code?: string }) => setErr(authError(e)))}>
+            Continue with Google
+          </button>
+          <p className="small faint" style={{ margin: 0 }}>
+            A guest gets a private project in this browser, no account needed.
+          </p>
           {err && <p className="small error-text">{err}</p>}
           <a className="small" href={href("results")}>
             See the results from real runs, no sign-in →
@@ -70,6 +73,15 @@ function SignIn() {
       </div>
     </div>
   );
+}
+
+/** Sign-in errors in plain words; the raw Firebase message names an error code, not a next step. */
+function authError(e: Error & { code?: string }): string {
+  if (e.code === "auth/operation-not-allowed" || e.code === "auth/configuration-not-found")
+    return "Google sign-in is not enabled on this deployment. Continue as guest instead.";
+  if (e.code === "auth/popup-blocked") return "The browser blocked the sign-in window. Allow pop-ups for this site, or continue as guest.";
+  if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return "";
+  return e.message;
 }
 
 function Signed({ user }: { user: User }) {
@@ -213,6 +225,7 @@ function Shell({ pid, route, user, projects }: { pid: string; route: string[]; u
 
 function Overview({ pid, name, features }: { pid: string; name: string; features: { id: string; name: string; description?: string; outputKind: string; latencyBudgetMs: number }[] | undefined }) {
   const runner = useRunner();
+  const first = features?.find((f) => f.id === "triage") ?? features?.[0];
   return (
     <div className="page">
       <div className="page-head">
@@ -237,6 +250,28 @@ function Overview({ pid, name, features }: { pid: string; name: string; features
           <a className="btn sm" href={href("p", pid, "devices")}>
             Set up the device runner
           </a>
+        </div>
+      )}
+      {first && (
+        <div className="card start-here" style={{ marginBottom: 16 }}>
+          <h2>Start here</h2>
+          <ol className="steps">
+            <li>
+              Open <a href={href("p", pid, "f", first.id)}>{first.name}</a> and press <b>Start run</b>. The runners in
+              this tab switch on by themselves and work through the run's jobs: the cloud reference always, and
+              this browser's Gemini Nano when it is available.
+            </li>
+            <li>
+              Open the run to watch the matrix fill in, case by case. When it finishes you get the evidence per
+              model, the Wilson lower bound against τ, and the routing policy it supports.
+            </li>
+            <li>
+              The run page ends with the policy that evidence supports. The live Counter app's Remote Config is owned
+              by the project that published it, so a publish from a new project is refused with the owner's name.
+              The full story behind the live app, with repair and gates, is on the{" "}
+              <a href={href("results")}>results page</a>.
+            </li>
+          </ol>
         </div>
       )}
       <div className="grid-2">

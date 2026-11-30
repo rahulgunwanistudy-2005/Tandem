@@ -110,6 +110,18 @@ Open questions for Rahul are in the "Blocked" section.
 - **Bug found by running it:** every AI Logic cloud error was classified `QUOTA` (a bare `/rate/`
   matched "gene**rate**Content" in the URL). Fixed in core with a regression test on the real message.
 
+## Done (Dec 1, ~01:25 IST): first-run fixes for judges
+
+- Checked the signed-out path in a clean browser: guest sign-in, new Counter project, Triage run.
+  The cloud reference finished jobs at ~1.3 s each; App Check passed.
+- Sign-in: "Continue as guest" is now the primary button. Google sign-in failed because the Google
+  provider is not enabled in Firebase Auth; it now explains itself and points to guest.
+  **Needs the owner:** enable Google in Firebase console → Authentication → Sign-in method.
+- Overview has a "Start here" guide (Start run → watch the matrix → policy / results page).
+- A run no longer targets this browser's Gemini Nano unless it is available, so a run cannot wait
+  forever on a device that will never pick up its jobs. The run form says why.
+- Devices page explains that runners work only on runs (turned on with no run, they wait).
+
 ## Done (Dec 1, early): public landing page
 
 - **Landing page** (`apps/console/src/ui/Landing.tsx`), after the Metafi SaaS layout on Dribbble,

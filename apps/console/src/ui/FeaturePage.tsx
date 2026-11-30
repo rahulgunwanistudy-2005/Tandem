@@ -70,7 +70,7 @@ function Runs({ pid, feature, uid, cases, variants, runs }: { pid: string; featu
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
 
-  const targets = targetOptions.filter((t) => picked.has(t) || (picked.size === 0 && (t === runner.modelId || t === cloudTarget)));
+  const targets = targetOptions.filter((t) => picked.has(t) || (picked.size === 0 && ((t === runner.modelId && runner.availability === "available") || t === cloudTarget)));
   const vids = variants.map((v) => v.id).filter((v) => vPicked.has(v) || (vPicked.size === 0 && v === (feature.defaultVariantId ?? "v1")));
   const chosen = cases.filter((c) => split === "all" || c.split === split);
   const total = chosen.length * vids.length * targets.length * samples;
@@ -113,6 +113,12 @@ function Runs({ pid, feature, uid, cases, variants, runs }: { pid: string; featu
                 <span className="mono">{t}</span>
               </label>
             ))}
+            {runner.isChrome && runner.availability !== "available" && runner.availability !== "checking" && (
+              <span className="small faint">
+                Gemini Nano is {runner.availability} in this browser, so its jobs would wait for a runner.{" "}
+                <a href={href("p", pid, "devices")}>Set it up</a>, or run the cloud reference alone.
+              </span>
+            )}
           </div>
           <div className="stack" style={{ gap: 8 }}>
             <span className="small muted">Variants</span>

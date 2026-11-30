@@ -25,6 +25,12 @@ export function DevicesPage({ pid, uid }: { pid: string; uid: string }) {
         </div>
       </div>
 
+      {runner.done.device + runner.done.cloud + runner.done.judge === 0 && (
+        <div className="banner" style={{ marginBottom: 16 }}>
+          Runners only work on runs. Open a feature and press <b>Start run</b>: the runners switch on by themselves
+          and this log fills in. Turned on with no run, they wait.
+        </div>
+      )}
       <div className="grid-2">
         <div className="card stack">
           <div className="card-head">
@@ -169,7 +175,7 @@ export function DevicesPage({ pid, uid }: { pid: string; uid: string }) {
         <h2>Runner log</h2>
         {runner.error && <p className="small error-text">{runner.error}</p>}
         <div className="log">
-          {runner.log.length === 0 && <span className="faint">Nothing yet.</span>}
+          {runner.log.length === 0 && <span className="faint">Nothing yet. Start a run from a feature, and its jobs show up here.</span>}
           {runner.log.map((l, i) => (
             <div key={i}>
               <span className={`dot ${l.kind === "device" ? "device" : l.kind === "cloud" ? "cloud" : ""}`} />{" "}
