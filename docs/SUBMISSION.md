@@ -53,8 +53,11 @@ candidate came within 0.006 of the train gate. A separate confirmation run with 
 decided it: **151/160 on Apple's model (LB 0.897)**, train 99/104, holdout 52/56, non-inferior on
 the cloud model (147/160). Accepted. We published it. Counter for Mac was already running on the
 old policy. It printed "policy applied — no release" about 3 seconds later and now triages on the
-Mac's own model in about 1.4 s, with the cloud as the verified fallback. Nano stays in the cloud,
-and the policy says why.
+Mac's own model in about 1.4 s, with the cloud as the verified fallback. We ran the same protocol on Nano. Measured alone in the evening, its p95 was 3.0–3.4 s, inside the
+budget; the morning's 5.5 s came from sharing the chip with the Apple runner. The failure-aware
+repair no longer hurt it (136/160 against 130/160 for v1), but about a quarter of cases still flip
+between samples. The train gate rejected it (LB 0.787), so Nano stays in the cloud, and the policy
+says why.
 
 ## How we built it
 

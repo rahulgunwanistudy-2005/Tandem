@@ -1,6 +1,6 @@
 # STATUS
 
-_Last updated: 2026-11-30 12:50 IST._
+_Last updated: 2026-11-30 18:40 IST._
 
 ## Clock
 
@@ -109,6 +109,21 @@ Open questions for Rahul are in the "Blocked" section.
   thresholds, incidents.
 - **Bug found by running it:** every AI Logic cloud error was classified `QUOTA` (a bare `/rate/`
   matched "gene**rate**Content" in the URL). Fixed in core with a regression test on the real message.
+
+## Done (Nov 30, evening): Nano re-run with repair v2
+
+- macOS 27 now blocks reading Chrome's data folder, so the scratch-profile clone no longer works;
+  Nano ran in the user's own Chrome 158 (Claude in Chrome), in a fresh Counter project
+  `Vg36AiNkFSYT7H2gydFn` created through the guest flow (no hand-edited membership).
+- Baseline `pvY7hWLE` (40 × 2): Nano v1 68/80 (LB 0.756), **p95 3.4 s** (alone on the M1; the
+  morning's 5.5 s was with the Apple runner busy), cloud 74/80.
+- Repair `uQS4GTbE`: v2 58/80, v3 65/80, **v4 71/80**, v1 68/80; all rejected at train (v4 48/52,
+  LB 0.818). Confirmation `kFXfRgC1` (40 × 4): v1 130/160 (LB 0.745), v4 136/160 (LB 0.786),
+  train 90/104 (LB 0.787) → **rejected**. ~25% of cases flip between samples. Not published.
+- **Known limitation:** Remote Config holds one parameter per feature (`tandem_policy_<feature>`)
+  for the whole Firebase project, so a publish from one Tandem project replaces rules another
+  project published. Project 3 was therefore not published (it would have removed Apple's live
+  route). Fix after the deadline: merge rules per model id on publish, or one parameter per project.
 
 ## Done (Nov 30, midday): Apple earns the device
 

@@ -34,8 +34,10 @@ are written into the policy.
 
 | Prompt                        | Target                              | Passes      | Wilson LB₉₅ | p50 / p95     | Flaky | Route                         |
 | ----------------------------- | ----------------------------------- | ----------- | ----------- | ------------- | ----- | ----------------------------- |
-| v1 (human)                    | Gemini Nano, Chrome 158             | 51/80       | 0.528       | 3.4 s / 5.5 s | 43%   | cloud — LB < τ, p95 > budget  |
+| v1 (human), morning, loaded   | Gemini Nano, Chrome 158             | 51/80       | 0.528       | 3.4 s / 5.5 s | 43%   | cloud — LB < τ, p95 > budget  |
 | v2 (blind cloud rewrite)      | Gemini Nano, Chrome 158             | 39/80       | 0.381       | 3.5 s / 5.0 s | 38%   | **rejected** at train         |
+| v1 (human), evening, alone    | Gemini Nano, Chrome 158             | 130/160     | 0.745       | 2.5 s / 3.0 s | 23%   | cloud — LB < τ                |
+| v4 (failure-aware repair)     | Gemini Nano, Chrome 158             | 136/160     | 0.786       | 2.6 s / 3.2 s | 25%   | **rejected** at train         |
 | v1 (human)                    | Apple Foundation Models, macOS 27.2 | 68/80       | 0.756       | 1.5 s / 1.6 s | 0%    | cloud — LB < τ                |
 | v2 (blind cloud rewrite)      | Apple Foundation Models, macOS 27.2 | 58/80       | 0.619       | 1.7 s / 1.8 s | 0%    | **rejected** at train         |
 | v1 (human), confirmation run  | Apple Foundation Models, macOS 27.2 | 132/160     | 0.759       | 1.3 s / 1.5 s | 5%    | cloud — LB < τ                |
@@ -49,7 +51,7 @@ What happened, in order:
 
 1. **Measure.** On v1, Apple's model passed 68/80 (an earlier run: 67/80) and Nano 51/80, against
    71/80 for the cloud model. Neither lower bound clears τ, so triage stayed in the cloud on both.
-   Every Apple failure was an `intent` label confusion; Nano also failed the 4 s budget (p95 5.5 s)
+   Every Apple failure was an `intent` label confusion; Nano also failed the 4 s budget (p95 5.5 s, measured under load; see 6)
    and flipped between samples on 43% of cases.
 2. **A blind repair made it worse.** `gemini-4-hydrogen`, given the train failures and asked for a
    better prompt, rewrote the whole prompt for each device. Both rewrites scored as well or better
@@ -74,6 +76,20 @@ What happened, in order:
    own model at about 1.4 s, labelled `● on device · v4`, with the cloud as the verified fallback.
    A demote and re-promote round trip (v2 from the older run, then v3) reached the same running
    process within one 10 s poll each, both ways.
+
+6. **The same protocol on Nano** (a separate Counter project, `Vg36AiNk`, run in the evening with
+   nothing else on the M1). Two things changed and one did not:
+   - **Latency was the load, not the model.** Alone, Nano's v1 p95 was 3.0–3.4 s, inside the 4 s
+     budget. The morning's 5.5 s was measured while the Apple runner was working on the same chip.
+     On-device latency is a property of the device's load, which is one more reason to measure
+     it on the device and not assume it.
+   - **The failure-aware repair did not hurt Nano.** The blind rewrite had cut it from 51 to 39.
+     The exploratory run gave v4 71/80 against v1 68/80 (v2 58/80, v3 65/80).
+   - **It did not earn the device either.** On the 4-sample confirmation run (`kFXfRgC1`), v4
+     scored 136/160 (LB 0.786) against v1's 130/160 (LB 0.745). Train was 90/104 (LB 0.787 < 0.85):
+     **rejected**. About a quarter of the cases flip between pass and fail across samples, so no
+     prompt edit can make Nano's answers reliable enough here. Triage stays in the cloud on
+     Chrome, and the policy says `LB_BELOW_TAU`.
 
 Also measured: the reply feature (16 cases with rubrics, judged by `gemini-3.8-flash`): Nano 1/32,
 Apple 4/32, the cloud reference 5/32 and 9/32 in two runs. The v1 prompt never asks for what the
