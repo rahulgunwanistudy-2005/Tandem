@@ -32,6 +32,11 @@ checks for every target. τ = 0.85, latency budget 4 s.
 switched to it through Remote Config, with no release.** Nano stays in the cloud, for reasons that
 are written into the policy.
 
+![Tandem console, run u3om3R2q: Apple Foundation Models with the repaired prompt v4 passes 151/160 (Wilson LB 0.897 ≥ τ 0.85) and is routed to the device; the original prompt v1 stays below τ. The repair gates accept v4 on train, holdout and no regression on the cloud model.](docs/img/run-apple-accepted.png)
+
+<sub>The confirmation run in the production console: evidence per target and prompt, the repair gates, and
+the per-sample matrix (green = passed on the device, blue = passed in the cloud, hollow = failed).</sub>
+
 | Prompt                        | Target                              | Passes      | Wilson LB₉₅ | p50 / p95     | Flaky | Route                         |
 | ----------------------------- | ----------------------------------- | ----------- | ----------- | ------------- | ----- | ----------------------------- |
 | v1 (human), morning, loaded   | Gemini Nano, Chrome 158             | 51/80       | 0.528       | 3.4 s / 5.5 s | 43%   | cloud — LB < τ, p95 > budget  |
@@ -57,6 +62,9 @@ What happened, in order:
    better prompt, rewrote the whole prompt for each device. Both rewrites scored as well or better
    on the cloud model (72/80, 74/80) and **worse on the device they were written for**: Nano
    51 → 39, Apple 68 → 58. The train gate rejected both. Judged by a cloud model alone, both ship.
+
+   ![Run K6mB19Xc: the blind rewrite v2 scores better on the cloud model (74/80) but drops Apple from 68/80 to 58/80, and the repair gate rejects it at train (LB 0.597 < 0.85).](docs/img/run-blind-rewrite-rejected.png)
+
 3. **A failure-aware repair.** Repair v2 ([`repair.ts`](apps/console/src/repair.ts)) gives the
    repair model a per-check, per-field failure report (train split only), marks the fields the
    device already gets right as STABLE and drops any candidate that rewrites them, asks for
@@ -76,6 +84,8 @@ What happened, in order:
    own model at about 1.4 s, labelled `● on device · v4`, with the cloud as the verified fallback.
    A demote and re-promote round trip (v2 from the older run, then v3) reached the same running
    process within one 10 s poll each, both ways.
+
+   ![Counter for Mac in a terminal: four support messages triaged on the device with prompt v4 at 1.2–1.5 s (4.6 s for the first, model load), then "triage policy v2 applied — no release" routes to the cloud and "v3 applied" routes back to the device, in the running process.](docs/img/counter-mac-live-switch.png)
 
 6. **The same protocol on Nano** (a separate Counter project, `Vg36AiNk`, run in the evening with
    nothing else on the M1). Two things changed and one did not:
@@ -159,7 +169,10 @@ Each call follows the rule Tandem published for this exact model: try the device
 API reports the model `available` and the prompt fits its context budget, reject device-call answers
 not labelled `on_device`, validate against the feature's schema, and escalate as the rule allows.
 New policies apply live through Remote Config real-time updates; a malformed or older publish is
-ignored and the last good policy stays in force.
+ignored and the last good policy stays in force. One Tandem project owns a feature's Remote Config parameter
+per Firebase app: `publishPolicy` tags the parameter with the project that published it and refuses
+a publish from any other project, so one team's run can never silently replace another's routing
+(or reset its version counter).
 
 ## Privacy
 
@@ -178,7 +191,7 @@ after 7 days. [ADR 0005](docs/adr/0005-no-content-in-telemetry.md).
 | [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry           | done — 75 tests, 100% lines                             |
 | [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe        | live; real Gemini Nano + AI Logic cloud — 40 tests      |
 | [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                  | live at `/counter/`; real-time policy updates verified  |
-| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases         | deployed (us-central1) — 25 tests                       |
+| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases         | deployed (us-central1) — 29 tests                       |
 | [`apps/apple-runner/`](apps/apple-runner)       | Apple runner (Swift helper + shared lease queue/checks) and Counter for Mac       | real runs on macOS 27.2; live route on device — 8 tests |
 | `apps/android/`, `apps/ios/`                    | runtime SDKs with verified fallback                                               | not started                                             |
 

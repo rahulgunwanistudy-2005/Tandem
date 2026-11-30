@@ -37,8 +37,8 @@ LB_BELOW_TAU)` and four `● cloud` answers. Leave it running.
   Models (macOS 27.2). Do not imply Android or iPhone results.
 - Only Apple earned the device, and only with the repaired prompt v4. Nano stays in the cloud: the
   same repair lifted it to 136/160 but ~25% of cases flip between samples (LB 0.786 < 0.85).
-- Do not publish from the Nano project (`Vg36AiNk`): Remote Config has one parameter per feature,
-  so it would replace Apple's live route.
+- Publish only from the Apple project. Remote Config has one parameter per feature, owned by the
+  project that published it; a publish from the Nano project (`Vg36AiNk`) is refused.
 - The Apple numbers are in the Apple Counter project (`PDU9JLO5OdJPGFu5IaTj`), the Nano numbers in
   the first project; the README table has both.
 - The Mac Counter polls Remote Config every 10 s (no real-time stream without the web SDK), so the

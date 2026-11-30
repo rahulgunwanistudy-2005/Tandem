@@ -120,10 +120,13 @@ Open questions for Rahul are in the "Blocked" section.
 - Repair `uQS4GTbE`: v2 58/80, v3 65/80, **v4 71/80**, v1 68/80; all rejected at train (v4 48/52,
   LB 0.818). Confirmation `kFXfRgC1` (40 × 4): v1 130/160 (LB 0.745), v4 136/160 (LB 0.786),
   train 90/104 (LB 0.787) → **rejected**. ~25% of cases flip between samples. Not published.
-- **Known limitation:** Remote Config holds one parameter per feature (`tandem_policy_<feature>`)
-  for the whole Firebase project, so a publish from one Tandem project replaces rules another
-  project published. Project 3 was therefore not published (it would have removed Apple's live
-  route). Fix after the deadline: merge rules per model id on publish, or one parameter per project.
+- **Shared Remote Config parameter, fixed:** Remote Config holds one parameter per feature
+  (`tandem_policy_<feature>`) for the whole Firebase project, so a publish from one Tandem project
+  would have replaced the rules (and version counter) another project published. `publishPolicy`
+  now tags the parameter with the publishing project and refuses a publish from any other
+  (`failed-precondition`); an untagged parameter belongs to the project holding its source runs.
+  Deployed; the live triage parameter (from `u3om3R2q`) is owned by the Apple project. Merging
+  rules across projects was rejected: variant ids (v2, v4…) mean different prompts in each project.
 
 ## Done (Nov 30, midday): Apple earns the device
 
