@@ -3,7 +3,7 @@ import { decide, DEFAULT_GATES, isDeviceTarget, type Case, type Evidence, type F
 import { FirebaseAIBackend } from "@tandem/runtime";
 import { cloudAvailable, firebase } from "../firebase.js";
 import type { Run } from "../data/repo.js";
-import { proposeRepair, trainFailures, type CandidateVerdict } from "../repair.js";
+import { failureReport, proposeRepairs, REPAIR_STRATEGIES, type CandidateVerdict } from "../repair.js";
 import { go, pct, useRepo } from "./hooks.js";
 import { repairModel } from "./models.js";
 import { useRunner } from "./runner.js";
@@ -87,6 +87,7 @@ export function RepairCard(o: {
   const runner = useRunner();
   const [busy, setBusy] = useState<ModelId>();
   const [error, setError] = useState<string>();
+  const [note, setNote] = useState<string>();
   const parentId = o.feature.defaultVariantId ?? "v1";
   const failing = o.evidence.filter((e) => e.variantId === parentId && isDeviceTarget(e.target) && !decide(e, o.settings).routeToDevice);
   if (failing.length === 0) return null;
@@ -97,27 +98,31 @@ export function RepairCard(o: {
     try {
       const parent = o.variants.find((v) => v.id === parentId);
       if (!parent) throw new Error(`parent variant ${parentId} not found`);
-      const candidate = await proposeRepair({
+      const report = failureReport(o.jobs, new Map(o.cases.map((c) => [c.id, c])), parentId, target);
+      const { candidates, dropped } = await proposeRepairs({
         backend: new FirebaseAIBackend(firebase().ai),
         model: repairModel(),
         feature: o.feature,
         parent,
         target,
-        failures: trainFailures(o.jobs, new Map(o.cases.map((c) => [c.id, c])), parentId, target),
+        report,
         existingIds: o.variants.map((v) => v.id),
       });
-      await repo.addVariant(o.pid, candidate);
+      setNote(dropped.length ? `Dropped before running: ${dropped.join("; ")}` : undefined);
+      if (candidates.length === 0) throw new Error(`no usable candidate. ${dropped.join("; ")}`);
+      for (const c of candidates) await repo.addVariant(o.pid, c);
+      const ids = candidates.map((c) => c.id);
       const rid = await repo.createRun(
         o.pid,
         {
           featureId: o.feature.id,
-          variantIds: [parentId, candidate.id],
+          variantIds: [parentId, ...ids],
           targets: o.run.targets,
           samples: o.run.samples,
           cases: o.cases.map((c) => ({ id: c.id, split: c.split })),
         },
         o.uid,
-        `repair ${candidate.id} for ${target}`,
+        `repair ${ids.join(", ")} for ${target}`,
       );
       runner.setDevice(true);
       runner.setCloud(true);
@@ -134,7 +139,7 @@ export function RepairCard(o: {
       <div className="card-head">
         <h2>Repair</h2>
         <span className="faint small">
-          {repairModel()} rewrites the prompt from train failures only — holdout cases stay unseen — then the candidate runs beside {parentId} on every target.
+          {repairModel()} writes {REPAIR_STRATEGIES.length} minimal-edit candidates from a per-check report of train failures — holdout stays unseen, rules that already pass must be kept verbatim — then every candidate runs beside {parentId} on every target.
         </span>
       </div>
       <div className="stack" style={{ gap: 8 }}>
@@ -151,6 +156,7 @@ export function RepairCard(o: {
       </div>
       {!cloudAvailable && <p className="small faint">Repair calls a cloud model through Firebase AI Logic, so it needs a real Firebase project (not local mode).</p>}
       {error && <p className="small error-text">{error}</p>}
+      {note && <p className="small faint">{note}</p>}
     </div>
   );
 }

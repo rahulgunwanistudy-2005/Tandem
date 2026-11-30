@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Case, Job, ModelId, Verdict } from "@tandem/core";
 import type { InferenceBackend } from "@tandem/runtime";
 import { counterDemo } from "../src/data/seed.js";
-import { gateRun, nextVariantId, parseProposal, proposeRepair, repairPrompt, trainFailures } from "../src/repair.js";
+import { failureReport, gateRun, nextVariantId, parseProposal, proposeRepair, proposeRepairs, repairPrompt, rewrittenStableRules, trainFailures } from "../src/repair.js";
 
 const seed = await counterDemo();
 const triage = seed[0]!;
@@ -120,5 +120,71 @@ describe("edge cases", () => {
     const r = gateRun([job("a", "v2", "cloud:m", "pass", "train"), job("a", "v1", "chrome:158", "pass", "train")], "v1", undefined);
     expect(r).toEqual([expect.objectContaining({ candidate: "v2", target: "chrome:158", train: undefined })]);
     expect(r[0]!.evaluation.failedAt).toBe("train");
+  });
+});
+
+describe("failure report (repair v2)", () => {
+  const intentFail = (caseId: string, split: "train" | "holdout", sample = 0): Job => ({
+    ...job(caseId, "v1", "ios:afm-27.2", "fail", split, sample),
+    checks: [
+      { id: "assert:0:equals", pass: false, detail: 'expected "other", got "product_question"' },
+      { id: "assert:1:equals", pass: true },
+      { id: "assert:2:equals", pass: true },
+    ],
+  });
+  const pass = (caseId: string, sample = 0): Job => ({
+    ...job(caseId, "v1", "ios:afm-27.2", "pass", "train", sample),
+    checks: [
+      { id: "assert:0:equals", pass: true },
+      { id: "assert:1:equals", pass: true },
+      { id: "assert:2:equals", pass: true },
+    ],
+  });
+  const train = triage.cases.filter((c) => c.split === "train");
+
+  it("counts failures per field on train only, names stable fields, one example per case", () => {
+    const jobs = [intentFail(train[0]!.id, "train"), intentFail(train[0]!.id, "train", 1), pass(train[1]!.id), intentFail(holdoutCase.id, "holdout")];
+    const r = failureReport(jobs, cases, "v1", "ios:afm-27.2");
+    expect(r.samples).toBe(3);
+    expect(r.failing).toEqual([{ check: "assert:0:equals", field: "intent", failures: 2 }]);
+    expect(r.stable).toEqual(expect.arrayContaining(["orderId", "language"]));
+    expect(r.stable).not.toContain("intent");
+    expect(r.failures).toHaveLength(1);
+    expect(r.failures[0]!.failed[0]).toMatch(/^intent: expected "other"/);
+    const prompt = repairPrompt(triage.feature, triage.variants[0]!, "ios:afm-27.2", r, "Strategy: X");
+    expect(prompt).toContain('field "intent": failed 2 times');
+    expect(prompt).toMatch(/STABLE fields .*language/);
+    expect(prompt).toContain("Strategy: X");
+    expect(prompt).not.toContain(holdoutCase.input.text);
+  });
+
+  it("flags a candidate that rewrote a stable field's rule", () => {
+    const parent = { systemInstruction: "JSON only.", promptTemplate: "intent: a | b\nurgency: high if angry\n{{input}}" };
+    expect(rewrittenStableRules(parent, { ...parent, promptTemplate: "intent: a | b (a means x)\nurgency: high if angry\n{{input}}" }, ["urgency"])).toEqual([]);
+    expect(rewrittenStableRules(parent, { ...parent, promptTemplate: "intent: a | b\nurgency: high when upset\n{{input}}" }, ["urgency"])).toEqual(["urgency: high if angry"]);
+  });
+
+  it("proposes one candidate per strategy and drops unusable, duplicate and rule-breaking ones", async () => {
+    const parent = triage.variants[0]!;
+    const keep = parent.promptTemplate.replace("intent:", "intent (other = not about an order or a product):");
+    const prompts: string[] = [];
+    const replies = [
+      { systemInstruction: parent.systemInstruction, promptTemplate: keep, rationale: "defines other" },
+      { systemInstruction: parent.systemInstruction, promptTemplate: keep, rationale: "same again" },
+      { systemInstruction: parent.systemInstruction, promptTemplate: keep.replace(/urgency:.*\n/, "urgency: decide\n"), rationale: "touches urgency" },
+    ];
+    const backend: InferenceBackend = {
+      availability: async () => "unavailable",
+      generate: async (req) => {
+        prompts.push(req.prompt);
+        return { text: JSON.stringify(replies[prompts.length - 1]), backend: "IN_CLOUD" };
+      },
+    };
+    const report = { samples: 52, failing: [{ check: "assert:0:equals", field: "intent", failures: 10 }], stable: ["language", "orderId", "urgency"], failures: [{ input: "x", failed: ["intent"] }] };
+    const r = await proposeRepairs({ backend, model: "m", feature: triage.feature, parent, target: "ios:afm-27.2", report, existingIds: ["v1", "v2"] });
+    expect(prompts).toHaveLength(3);
+    expect(new Set(prompts.map((p) => p.split("Strategy:")[1])).size).toBe(3);
+    expect(r.candidates.map((c) => c.id)).toEqual(["v3"]);
+    expect(r.dropped).toEqual(["candidate 2: duplicate prompt", "candidate 3: rewrote a stable rule (urgency)"]);
   });
 });

@@ -22,6 +22,7 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import type { ModelId } from "@tandem/core";
 import { Repo } from "../../console/src/data/repo.js";
 import { FirestoreJobQueue } from "../../console/src/runner/firestoreQueue.js";
+import { executeJob } from "../../console/src/runner/execute.js";
 import { RunnerLoop } from "../../console/src/runner/loop.js";
 import { AppleFMBackend } from "./backend.js";
 
@@ -161,30 +162,44 @@ async function main() {
 
   const queue = new FirestoreJobQueue(db, pid, (e) => console.error(`queue: ${e.message}`));
   let done = 0;
-  const loop = new RunnerLoop({
-    owner: user.uid,
-    accept: (t) => t === modelId,
-    queue,
-    catalog: repo.catalog(pid),
-    backend,
-    onEvent: (e) => {
-      if (e.type === "done") {
-        const r = e.execution.result;
-        done++;
-        console.log(
-          `${String(done).padStart(4)}  ${e.execution.verdict.padEnd(14)} ${String(Math.round(r.latencyMs)).padStart(6)} ms  ${r.backend.padEnd(9)} ${e.job.job.caseId} · ${e.job.job.variantId}`,
-        );
-      } else if (e.type === "lost") console.log(`lease lost ${e.job.job.caseId}`);
-      else if (e.type === "error")
-        console.error(`error ${e.error instanceof Error ? e.error.message : String(e.error)}`);
-    },
-  });
-  loop.start();
+  // Several lease loops share one helper. Job execution is serialized behind a lock, so a job's
+  // measured latency is its own inference and never time spent waiting behind another job; only the
+  // Firestore round trips (next, claim, complete) overlap with the running inference.
+  let lock: Promise<unknown> = Promise.resolve();
+  const serialExecute: typeof executeJob = (input) => {
+    const run = lock.then(() => executeJob(input));
+    lock = run.catch(() => undefined);
+    return run;
+  };
+  const loops = Array.from(
+    { length: Number(process.env.TANDEM_LOOPS ?? 3) },
+    () =>
+      new RunnerLoop({
+        owner: user.uid,
+        accept: (t) => t === modelId,
+        execute: serialExecute,
+        queue,
+        catalog: repo.catalog(pid),
+        backend,
+        onEvent: (e) => {
+          if (e.type === "done") {
+            const r = e.execution.result;
+            done++;
+            console.log(
+              `${String(done).padStart(4)}  ${e.execution.verdict.padEnd(14)} ${String(Math.round(r.latencyMs)).padStart(6)} ms  ${r.backend.padEnd(9)} ${e.job.job.caseId} · ${e.job.job.variantId}`,
+            );
+          } else if (e.type === "lost") console.log(`lease lost ${e.job.job.caseId}`);
+          else if (e.type === "error")
+            console.error(`error ${e.error instanceof Error ? e.error.message : String(e.error)}`);
+        },
+      }),
+  );
+  loops.forEach((l) => l.start());
   console.log(`waiting for ${modelId} jobs in project ${pid} … (Ctrl-C to stop)`);
 
   const stop = async () => {
     clearInterval(seen);
-    await loop.stop();
+    await Promise.all(loops.map((l) => l.stop()));
     queue.dispose();
     backend.dispose();
     process.exit(0);
