@@ -13,7 +13,8 @@ const FEATURE_ID = /^[a-z][a-z0-9_-]{0,63}$/;
 
 export class Rejection extends Error {
   constructor(
-    readonly code: "invalid-argument" | "permission-denied" | "failed-precondition" | "not-found" | "aborted",
+    readonly code:
+      "invalid-argument" | "permission-denied" | "failed-precondition" | "not-found" | "aborted",
     message: string,
   ) {
     super(message);
@@ -40,13 +41,17 @@ export function checkPublish(
 ): Policy {
   if (!ctx.uid) throw new Rejection("permission-denied", "sign in to publish");
   if (!ctx.memberUids) throw new Rejection("not-found", "project not found");
-  if (!ctx.memberUids.includes(ctx.uid)) throw new Rejection("permission-denied", "not a member of this project");
+  if (!ctx.memberUids.includes(ctx.uid))
+    throw new Rejection("permission-denied", "not a member of this project");
   if (typeof req.featureId !== "string" || !FEATURE_ID.test(req.featureId))
     throw new Rejection("invalid-argument", "bad featureId");
   const parsed = parsePolicy(JSON.stringify(req.policy ?? null), req.featureId);
   if (!parsed.ok) throw new Rejection("invalid-argument", `policy rejected: ${parsed.error}`);
   if (req.expectedVersion !== ctx.latestVersion)
-    throw new Rejection("aborted", `policy changed since you compiled (live v${ctx.latestVersion}, you saw v${req.expectedVersion})`);
+    throw new Rejection(
+      "aborted",
+      `policy changed since you compiled (live v${ctx.latestVersion}, you saw v${req.expectedVersion})`,
+    );
   if (parsed.policy.version !== ctx.latestVersion + 1)
     throw new Rejection("invalid-argument", `version must be ${ctx.latestVersion + 1}`);
   return parsed.policy;
@@ -54,7 +59,12 @@ export function checkPublish(
 
 export interface PairRequest {
   code: string;
-  device: { platform: "android" | "ios" | "chrome"; modelId: string; label?: string; osVersion?: string };
+  device: {
+    platform: "android" | "ios" | "chrome";
+    modelId: string;
+    label?: string;
+    osVersion?: string;
+  };
 }
 
 export interface PairingDoc {
@@ -65,14 +75,21 @@ export interface PairingDoc {
 }
 
 /** Validate a pairing claim from a runner app. */
-export function checkPairing(req: PairRequest, uid: string | undefined, pairing: PairingDoc | undefined, nowMs: number) {
+export function checkPairing(
+  req: PairRequest,
+  uid: string | undefined,
+  pairing: PairingDoc | undefined,
+  nowMs: number,
+) {
   if (!uid) throw new Rejection("permission-denied", "sign in first");
-  if (typeof req.code !== "string" || !PAIR_CODE.test(req.code)) throw new Rejection("invalid-argument", "bad code");
+  if (typeof req.code !== "string" || !PAIR_CODE.test(req.code))
+    throw new Rejection("invalid-argument", "bad code");
   if (!pairing) throw new Rejection("not-found", "unknown or used code");
   if (pairing.claimedBy) throw new Rejection("failed-precondition", "code already used");
   if (pairing.expiresAtMs <= nowMs) throw new Rejection("failed-precondition", "code expired");
   const d = req.device;
-  if (!d || !["android", "ios", "chrome"].includes(d.platform)) throw new Rejection("invalid-argument", "bad platform");
+  if (!d || !["android", "ios", "chrome"].includes(d.platform))
+    throw new Rejection("invalid-argument", "bad platform");
   if (!isModelId(d.modelId) || d.modelId.split(":")[0] !== d.platform || d.modelId.endsWith(":*"))
     throw new Rejection("invalid-argument", "modelId must be <platform>:<model> for this platform");
   return {
@@ -89,15 +106,70 @@ export function checkPairing(req: PairRequest, uid: string | undefined, pairing:
 }
 
 /** What to do with a leased job whose lease has expired. */
-export function reap(job: { attempt: number }): { state: "queued" } | { state: "failed"; verdict: "error" } {
-  return job.attempt >= MAX_LEASE_ATTEMPTS ? { state: "failed", verdict: "error" } : { state: "queued" };
+export function reap(job: {
+  attempt: number;
+}): { state: "queued" } | { state: "failed"; verdict: "error" } {
+  return job.attempt >= MAX_LEASE_ATTEMPTS
+    ? { state: "failed", verdict: "error" }
+    : { state: "queued" };
 }
 
-/** Remote Config parameter for a policy. JSON type so the console shows it structured. */
-export function policyParameter(policy: Policy) {
+/**
+ * Remote Config parameter for a policy. JSON type so the console shows it structured. The
+ * description names the Tandem project that published it ({@link rcOwner} reads it back).
+ */
+export function policyParameter(policy: Policy, pid: string) {
   return {
     defaultValue: { value: JSON.stringify(policy) },
     valueType: "JSON" as const,
-    description: `Tandem routing for "${policy.featureId}" v${policy.version} (compiled ${policy.compiledAt}).`,
+    description: `Tandem routing for "${policy.featureId}" v${policy.version} (compiled ${policy.compiledAt}) · project ${pid}`,
   };
+}
+
+/** The live parameter as the Admin SDK returns it (only the fields read here). */
+export interface LiveParameter {
+  description?: string;
+  defaultValue?: { value?: string } | object;
+}
+
+/**
+ * Which Tandem project published the live parameter: the tag written by {@link policyParameter},
+ * or `undefined` when there is none (no parameter, or one published before the tag existed).
+ */
+export function rcOwner(param: LiveParameter | undefined): string | undefined {
+  return param?.description?.match(/· project ([A-Za-z0-9_-]+)$/)?.[1];
+}
+
+/** Run ids of the policy inside a live parameter (for untagged parameters), or [] if unreadable. */
+export function liveSourceRuns(param: LiveParameter | undefined): string[] {
+  const raw =
+    param?.defaultValue && "value" in param.defaultValue ? param.defaultValue.value : undefined;
+  try {
+    const ids = (JSON.parse(raw ?? "null") as { sourceRunIds?: unknown } | null)?.sourceRunIds;
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * One Remote Config parameter per feature serves every app in the Firebase project, so one Tandem
+ * project owns it. A publish from another project would silently replace the owner's rules for
+ * every model (and its version counter is unrelated, so apps holding a higher version would ignore
+ * it while new installs take it): refuse instead. An untagged parameter belongs to whichever project
+ * holds the runs it was compiled from (`ownsLegacy`).
+ */
+export function checkOwner(
+  param: LiveParameter | undefined,
+  pid: string,
+  ownsLegacy: boolean,
+): void {
+  if (!param) return;
+  const owner = rcOwner(param);
+  if (owner === pid || (owner === undefined && (ownsLegacy || liveSourceRuns(param).length === 0)))
+    return;
+  throw new Rejection(
+    "failed-precondition",
+    `Remote Config already carries this feature's routing from ${owner ? `Tandem project ${owner}` : "another Tandem project"}; one project owns a feature per Firebase app. Publish from that project.`,
+  );
 }

@@ -41,7 +41,8 @@ export interface HourAggregate {
   deviceP95LatencyMs: number | null;
 }
 
-const isDeviceMode = (m: TelemetryEvent["mode"]) => m === "PREFER_ON_DEVICE" || m === "ONLY_ON_DEVICE";
+const isDeviceMode = (m: TelemetryEvent["mode"]) =>
+  m === "PREFER_ON_DEVICE" || m === "ONLY_ON_DEVICE";
 /** GUARDRAIL is a policy outcome (the model declined), not a quality failure of the route. */
 const isError = (e: TelemetryEvent) => e.errorCode !== undefined && e.errorCode !== "GUARDRAIL";
 
@@ -78,12 +79,29 @@ export function aggregate(events: readonly TelemetryEvent[]): HourAggregate[] {
       errorCodes,
       validation,
       policyVersions: [...new Set(g.map((e) => e.policyVersion))].sort((a, b) => a - b),
-      p50LatencyMs: percentile(g.map((e) => e.latencyMs), 50) ?? null,
-      p95LatencyMs: percentile(g.map((e) => e.latencyMs), 95) ?? null,
-      deviceP95LatencyMs: percentile(device.map((e) => e.latencyMs), 95) ?? null,
+      p50LatencyMs:
+        percentile(
+          g.map((e) => e.latencyMs),
+          50,
+        ) ?? null,
+      p95LatencyMs:
+        percentile(
+          g.map((e) => e.latencyMs),
+          95,
+        ) ?? null,
+      deviceP95LatencyMs:
+        percentile(
+          device.map((e) => e.latencyMs),
+          95,
+        ) ?? null,
     });
   }
-  return out.sort((a, b) => a.hour - b.hour || a.featureId.localeCompare(b.featureId) || a.modelId.localeCompare(b.modelId));
+  return out.sort(
+    (a, b) =>
+      a.hour - b.hour ||
+      a.featureId.localeCompare(b.featureId) ||
+      a.modelId.localeCompare(b.modelId),
+  );
 }
 
 /** The live rule key an event's model resolves to (exact, then platform wildcard). */
@@ -98,12 +116,20 @@ export function ruleKeyFor(policy: Policy, modelId: ModelId): string | undefined
  * version count, so a rule that was just re-promoted starts from a clean window and a demotion is
  * never re-triggered by the traffic that caused it.
  */
-export function windowStats(policy: Policy, events: readonly TelemetryEvent[]): Map<string, WindowStats> {
+export function windowStats(
+  policy: Policy,
+  events: readonly TelemetryEvent[],
+): Map<string, WindowStats> {
   const out = new Map<string, WindowStats>();
   for (const [key, rule] of Object.entries(policy.rules))
     if (isDeviceMode(rule.mode)) out.set(key, { attempts: 0, escalations: 0, errors: 0 });
   for (const e of events) {
-    if (e.featureId !== policy.featureId || e.policyVersion !== policy.version || !isDeviceMode(e.mode)) continue;
+    if (
+      e.featureId !== policy.featureId ||
+      e.policyVersion !== policy.version ||
+      !isDeviceMode(e.mode)
+    )
+      continue;
     const key = ruleKeyFor(policy, e.modelId);
     const w = key === undefined ? undefined : out.get(key);
     if (!w) continue;
@@ -120,7 +146,11 @@ export interface Demotion {
   window: WindowStats;
 }
 
-export function demotions(policy: Policy, events: readonly TelemetryEvent[], t: RollbackThresholds = DEFAULT_ROLLBACK): Demotion[] {
+export function demotions(
+  policy: Policy,
+  events: readonly TelemetryEvent[],
+  t: RollbackThresholds = DEFAULT_ROLLBACK,
+): Demotion[] {
   const out: Demotion[] = [];
   for (const [target, window] of windowStats(policy, events)) {
     const decision = rollbackDecision(window, t);
@@ -138,7 +168,12 @@ export function demotedPolicy(live: Policy, targets: readonly string[], now: Dat
   for (const t of targets) {
     const r = rules[t];
     if (!r) continue;
-    rules[t] = { mode: "ONLY_IN_CLOUD", variantId: live.default.variantId, reason: "AUTO_ROLLBACK", ...(r.evidence ? { evidence: r.evidence } : {}) };
+    rules[t] = {
+      mode: "ONLY_IN_CLOUD",
+      variantId: live.default.variantId,
+      reason: "AUTO_ROLLBACK",
+      ...(r.evidence ? { evidence: r.evidence } : {}),
+    };
   }
   const used = new Set([live.default.variantId, ...Object.values(rules).map((r) => r.variantId)]);
   const variants = Object.fromEntries(Object.entries(live.variants).filter(([id]) => used.has(id)));
