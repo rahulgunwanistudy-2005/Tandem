@@ -178,7 +178,8 @@ New policies apply live through Remote Config real-time updates; a malformed or 
 ignored and the last good policy stays in force. One Tandem project owns a feature's Remote Config parameter
 per Firebase app: `publishPolicy` tags the parameter with the project that published it and refuses
 a publish from any other project, so one team's run can never silently replace another's routing
-(or reset its version counter).
+(or reset its version counter). Ownership ends with the owner: if that project is deleted, the
+feature is free to publish again.
 
 ## Privacy
 
@@ -197,7 +198,7 @@ after 7 days. [ADR 0005](docs/adr/0005-no-content-in-telemetry.md).
 | [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry                    | done — 75 tests, 100% lines                             |
 | [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe, public results | live; real Gemini Nano + AI Logic cloud — 44 tests      |
 | [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                           | live at `/counter/`; real-time policy updates verified  |
-| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases                  | deployed (us-central1) — 29 tests                       |
+| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases                  | deployed (us-central1) — 31 tests                       |
 | [`apps/apple-runner/`](apps/apple-runner)       | Apple runner (Swift helper + shared lease queue/checks) and Counter for Mac                | real runs on macOS 27.2; live route on device — 8 tests |
 | Android, iOS                                    | runtime SDKs for phones                                                                    | not built: Apple's model is tested on macOS instead     |
 

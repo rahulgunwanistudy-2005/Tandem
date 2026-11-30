@@ -152,24 +152,40 @@ export function liveSourceRuns(param: LiveParameter | undefined): string[] {
   }
 }
 
+/** Lookups {@link resolveOwner} needs from Firestore (injected so the rule stays testable). */
+export interface OwnerLookup {
+  projectExists(pid: string): Promise<boolean>;
+  /** The Tandem project holding any of these runs, or `undefined` if none does. */
+  projectHoldingRun(runIds: string[]): Promise<string | undefined>;
+}
+
+/**
+ * The Tandem project that owns the live parameter, or `undefined` when nobody does: no parameter,
+ * a tag naming a project that no longer exists, or an untagged (pre-tag) parameter whose source
+ * runs are in no project. An untagged parameter belongs to whichever project holds its runs.
+ * Ownership never outlives the owner, so deleting a project cannot lock a feature for good.
+ */
+export async function resolveOwner(
+  param: LiveParameter | undefined,
+  lookup: OwnerLookup,
+): Promise<string | undefined> {
+  if (!param) return undefined;
+  const tag = rcOwner(param);
+  if (tag) return (await lookup.projectExists(tag)) ? tag : undefined;
+  const runs = liveSourceRuns(param);
+  return runs.length ? lookup.projectHoldingRun(runs) : undefined;
+}
+
 /**
  * One Remote Config parameter per feature serves every app in the Firebase project, so one Tandem
  * project owns it. A publish from another project would silently replace the owner's rules for
  * every model (and its version counter is unrelated, so apps holding a higher version would ignore
- * it while new installs take it): refuse instead. An untagged parameter belongs to whichever project
- * holds the runs it was compiled from (`ownsLegacy`).
+ * it while new installs take it): refuse instead, naming the owner.
  */
-export function checkOwner(
-  param: LiveParameter | undefined,
-  pid: string,
-  ownsLegacy: boolean,
-): void {
-  if (!param) return;
-  const owner = rcOwner(param);
-  if (owner === pid || (owner === undefined && (ownsLegacy || liveSourceRuns(param).length === 0)))
-    return;
+export function checkOwner(owner: string | undefined, pid: string): void {
+  if (owner === undefined || owner === pid) return;
   throw new Rejection(
     "failed-precondition",
-    `Remote Config already carries this feature's routing from ${owner ? `Tandem project ${owner}` : "another Tandem project"}; one project owns a feature per Firebase app. Publish from that project.`,
+    `Remote Config already carries this feature's routing from Tandem project ${owner}; one project owns a feature per Firebase app. Publish from that project.`,
   );
 }

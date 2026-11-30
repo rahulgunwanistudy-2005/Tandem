@@ -22,11 +22,11 @@ import {
   checkOwner,
   checkPairing,
   checkPublish,
-  liveSourceRuns,
   policyKey,
   policyParameter,
   reap,
   Rejection,
+  resolveOwner,
   type PairRequest,
   type PublishRequest,
 } from "./logic.js";
@@ -108,16 +108,18 @@ async function writePolicy(
     const rc = getRemoteConfig();
     const template = await rc.getTemplate();
     const live = template.parameters[policyKey(featureId)];
-    const ownsLegacy = await Promise.all(
-      liveSourceRuns(live).map((r) =>
-        db
-          .doc(`projects/${pid}/runs/${r}`)
-          .get()
-          .then((d) => d.exists),
-      ),
-    ).then((xs) => xs.some(Boolean));
+    const owner = await resolveOwner(live, {
+      projectExists: async (id) => (await db.doc(`projects/${id}`).get()).exists,
+      projectHoldingRun: async (runIds) => {
+        // Only reached for parameters published before the owner tag existed (one-time).
+        const projects = await db.collection("projects").listDocuments();
+        const refs = projects.flatMap((p) => runIds.map((r) => p.collection("runs").doc(r)));
+        const found = refs.length ? (await db.getAll(...refs)).find((d) => d.exists) : undefined;
+        return found?.ref.parent.parent?.id;
+      },
+    });
     try {
-      checkOwner(live, pid, ownsLegacy);
+      checkOwner(owner, pid);
     } catch (e) {
       asHttps(e);
     }

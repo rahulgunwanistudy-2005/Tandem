@@ -10,6 +10,7 @@ import {
   policyKey,
   policyParameter,
   rcOwner,
+  resolveOwner,
   reap,
   Rejection,
 } from "../src/logic.js";
@@ -134,31 +135,47 @@ describe("Remote Config ownership", () => {
     ...tagged,
     description: `Tandem routing for "triage" v3 (compiled ${fixture.compiledAt}).`,
   };
+  const world = (projects: Record<string, string[]>) => ({
+    projectExists: async (pid: string) => pid in projects,
+    projectHoldingRun: async (runIds: string[]) =>
+      Object.keys(projects).find((p) => runIds.some((r) => projects[p]?.includes(r))),
+  });
+  const both = world({ projA: ["runA"], projB: ["runB"] });
 
-  it("lets the first publisher and the owner publish", () => {
-    expect(() => checkOwner(undefined, "projB", false)).not.toThrow();
-    expect(() => checkOwner(tagged, "projA", false)).not.toThrow();
+  it("lets the first publisher and the owner publish", async () => {
+    expect(await resolveOwner(undefined, both)).toBeUndefined();
+    expect(() => checkOwner(undefined, "projB")).not.toThrow();
+    expect(await resolveOwner(tagged, both)).toBe("projA");
+    expect(() => checkOwner("projA", "projA")).not.toThrow();
   });
 
-  it("refuses a publish that would replace another project's routing", () => {
-    expect(code(() => checkOwner(tagged, "projB", false))).toBe("failed-precondition");
-    expect(() => checkOwner(tagged, "projB", false)).toThrow(/Tandem project projA/);
-    // the tag wins over a run id that happens to exist in the caller's project
-    expect(code(() => checkOwner(tagged, "projB", true))).toBe("failed-precondition");
+  it("refuses a publish that would replace another project's routing, naming the owner", () => {
+    expect(code(() => checkOwner("projA", "projB"))).toBe("failed-precondition");
+    expect(() => checkOwner("projA", "projB")).toThrow(/Tandem project projA/);
   });
 
-  it("decides an untagged parameter by who holds its source runs", () => {
+  it("the tag wins over a run id that happens to exist in another project", async () => {
+    expect(await resolveOwner(tagged, world({ projA: [], projB: ["runA"] }))).toBe("projA");
+  });
+
+  it("gives an untagged parameter to the project holding its source runs", async () => {
     expect(rcOwner(legacy)).toBeUndefined();
     expect(liveSourceRuns(legacy)).toEqual(["runA"]);
-    expect(() => checkOwner(legacy, "projA", true)).not.toThrow();
-    expect(code(() => checkOwner(legacy, "projB", false))).toBe("failed-precondition");
-    expect(() => checkOwner(legacy, "projB", false)).toThrow(/another Tandem project/);
+    expect(await resolveOwner(legacy, both)).toBe("projA");
+    expect(await resolveOwner(legacy, world({ projC: ["runA"] }))).toBe("projC");
   });
 
-  it("treats an unreadable untagged parameter as unowned", () => {
+  it("never lets a deleted owner lock a feature", async () => {
+    // tag names a project that no longer exists
+    expect(await resolveOwner(tagged, world({ projB: [] }))).toBeUndefined();
+    // untagged, and its source runs are in no project
+    expect(await resolveOwner(legacy, world({ projB: ["runB"] }))).toBeUndefined();
+  });
+
+  it("treats an unreadable untagged parameter as unowned", async () => {
     expect(liveSourceRuns({ defaultValue: { value: "not json" } })).toEqual([]);
     expect(liveSourceRuns({ defaultValue: { useInAppDefault: true } })).toEqual([]);
     expect(liveSourceRuns({ defaultValue: { value: '{"sourceRunIds":[1,"r"]}' } })).toEqual(["r"]);
-    expect(() => checkOwner({ description: "hand-made" }, "projB", false)).not.toThrow();
+    expect(await resolveOwner({ description: "hand-made" }, both)).toBeUndefined();
   });
 });
