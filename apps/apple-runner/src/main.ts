@@ -9,120 +9,27 @@
  * Firebase config comes from the console's untracked env files (apps/console/.env.local and the
  * App Check debug token in .env.development.local); nothing secret is stored in the repo.
  */
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { initializeApp } from "firebase/app";
-import { CustomProvider, initializeAppCheck } from "firebase/app-check";
-import { initializeAuth, signInAnonymously, type Persistence } from "firebase/auth";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { getFirestore } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
-import type { ModelId } from "@tandem/core";
 import { Repo } from "../../console/src/data/repo.js";
 import { FirestoreJobQueue } from "../../console/src/runner/firestoreQueue.js";
 import { executeJob } from "../../console/src/runner/execute.js";
 import { RunnerLoop } from "../../console/src/runner/loop.js";
 import { AppleFMBackend } from "./backend.js";
+import { helperPath, label, modelId, osVersion } from "./device.js";
+import { connect, readJson, stateDir } from "./firebase.js";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const pkg = resolve(here, "..");
-const envDir = process.env.TANDEM_ENV_DIR ?? resolve(pkg, "../console");
-for (const f of [".env.local", ".env.development.local"]) {
-  const p = join(envDir, f);
-  if (existsSync(p)) process.loadEnvFile(p);
-}
-const env = (k: string) => {
-  const v = process.env[k];
-  if (!v) throw new Error(`${k} is not set (looked in ${envDir})`);
-  return v;
-};
-
-const stateDir = join(homedir(), ".tandem");
-mkdirSync(stateDir, { recursive: true });
 const STATE = join(stateDir, "apple-runner.json");
-const AUTH = join(stateDir, "apple-runner-auth.json");
-const readJson = (p: string): Record<string, unknown> => {
-  try {
-    return JSON.parse(readFileSync(p, "utf8")) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-};
-
-/** File-backed Auth persistence, so the paired runner keeps its uid across restarts. */
-class FilePersistence {
-  static type = "LOCAL" as const;
-  readonly type = "LOCAL" as const;
-  async _isAvailable() {
-    return true;
-  }
-  async _set(key: string, value: unknown) {
-    writeFileSync(AUTH, JSON.stringify({ ...readJson(AUTH), [key]: value }), { mode: 0o600 });
-  }
-  async _get(key: string) {
-    return readJson(AUTH)[key] ?? null;
-  }
-  async _remove(key: string) {
-    const all = readJson(AUTH);
-    delete all[key];
-    writeFileSync(AUTH, JSON.stringify(all), { mode: 0o600 });
-  }
-  _addListener() {}
-  _removeListener() {}
-}
-
-const sh = (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8" }).trim();
-const osVersion = sh("sw_vers", ["-productVersion"]);
-const chip = sh("sysctl", ["-n", "machdep.cpu.brand_string"]);
-const [major = "0", minor = "0"] = osVersion.split(".");
-/** The system model ships with the OS, so the OS release names the model. `ios:` = Apple platforms. */
-const modelId = `ios:afm-${major}.${minor}` as ModelId;
-const helper = process.env.TANDEM_AFM ?? resolve(pkg, "swift/.build/release/tandem-afm");
 
 async function main() {
-  const apiKey = env("VITE_FIREBASE_API_KEY");
-  const projectId = env("VITE_FIREBASE_PROJECT_ID");
-  const appId = env("VITE_FIREBASE_APP_ID");
-  const app = initializeApp({
-    apiKey,
-    projectId,
-    appId,
-    authDomain: `${projectId}.firebaseapp.com`,
-  });
-
-  // App Check: exchange the registered debug token for an App Check token (development only).
-  const debugToken = env("VITE_APPCHECK_DEBUG_TOKEN");
-  initializeAppCheck(app, {
-    isTokenAutoRefreshEnabled: true,
-    provider: new CustomProvider({
-      getToken: async () => {
-        const res = await fetch(
-          `https://firebaseappcheck.googleapis.com/v1/projects/${projectId}/apps/${appId}:exchangeDebugToken?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ debugToken }),
-          },
-        );
-        if (!res.ok)
-          throw new Error(`App Check exchange failed: ${res.status} ${await res.text()}`);
-        const j = (await res.json()) as { token: string; ttl: string };
-        return { token: j.token, expireTimeMillis: Date.now() + parseFloat(j.ttl) * 1000 };
-      },
-    }),
-  });
-
-  const auth = initializeAuth(app, { persistence: FilePersistence as unknown as Persistence });
-  await auth.authStateReady();
-  const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
+  const { app, user } = await connect("runner");
   const db = getFirestore(app);
   const repo = new Repo(db);
-  const backend = new AppleFMBackend(helper);
+  const backend = new AppleFMBackend(helperPath);
 
   const availability = await backend.availability();
-  const label = `Apple Foundation Models · macOS ${osVersion} · ${chip}`;
   console.log(`runner ${user.uid}\nmodel  ${modelId} (${availability})\n       ${label}`);
 
   const pairAt = process.argv.indexOf("--pair");
