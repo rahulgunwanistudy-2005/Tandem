@@ -12,6 +12,7 @@ import { evidenceOf, orderTargets, type Cell } from "../data/plan.js";
 import { gateRun } from "../repair.js";
 import { href } from "./hooks.js";
 import { GatesPanel } from "./RepairPanel.js";
+import { SiteNav } from "./Landing.js";
 import { CellDrawer, EvidenceTable, MatrixTable, Progress } from "./RunPage.js";
 
 /** One run exported read-only from production Firestore (apps/console/public/results). */
@@ -58,48 +59,48 @@ export function ResultsPage({ slug }: { slug: string | undefined }) {
     fetchJson<RunSnapshot>(`${current}.json`).then(setSnap, (e: Error) => setErr(e.message));
   }, [current]);
 
+  const entry = index?.find((e) => e.slug === current);
   return (
-    <div className="results">
-      <header className="results-head">
-        <a className="brand" href={href("home")} style={{ padding: 0 }}>
-          <span className="brand-mark" aria-hidden>
-            <i />
-            <i />
-          </span>
-          Tandem
-        </a>
-        <span className="faint small results-tag">Results from real runs · read-only</span>
-        <a className="btn sm" href={href("signin")} style={{ marginLeft: "auto" }}>
-          Open the console
-        </a>
-      </header>
-      <div className="page">
-        <h1 style={{ marginBottom: 6 }}>Which prompts have earned the device?</h1>
-        <p className="sub" style={{ maxWidth: 820 }}>
-          Counter's triage feature, 40 hand-written cases, run on two on-device models on one Apple
-          M1 and a cloud reference through Firebase AI Logic. Every number below is recomputed in
-          your browser from the raw job records with the same code that gates a publish: the Wilson
-          95% lower bound must clear τ = 0.85.
-        </p>
-        <nav className="tabs" style={{ margin: "20px 0" }}>
+    <div className="site results">
+      <SiteNav current="results" />
+      <div className="results-wrap">
+        <header className="results-intro">
+          <h1>Which prompts have earned the device?</h1>
+          <p>
+            Counter&apos;s triage feature: 40 hand-written cases, run on two on-device models on one
+            Apple M1 and a cloud reference through Firebase AI Logic. Every number below is
+            recomputed in your browser from the raw job records with the same code that gates a
+            publish. A prompt earns the device when the Wilson 95% lower bound clears τ = 0.85.
+          </p>
+        </header>
+        <nav className="results-tabs" aria-label="Runs">
           {(index ?? []).map((e) => (
             <a
               key={e.slug}
-              className={`tab ${e.slug === current ? "active" : ""}`}
+              className={e.slug === current ? "active" : ""}
+              aria-current={e.slug === current ? "page" : undefined}
               href={href("results", e.slug)}
             >
               {e.title}
             </a>
           ))}
         </nav>
-        {err && <p className="error-text small">Could not load results: {err}</p>}
-        {snap ? <SnapshotView snap={snap} /> : !err && <p className="muted">Loading run…</p>}
+        {err && (
+          <p className="error-text small">
+            These results could not load ({err}). Reload the page to try again.
+          </p>
+        )}
+        {snap ? (
+          <SnapshotView snap={snap} title={entry?.title ?? snap.meta.title} />
+        ) : (
+          !err && <p className="muted">Loading the run…</p>
+        )}
       </div>
     </div>
   );
 }
 
-function SnapshotView({ snap }: { snap: RunSnapshot }) {
+function SnapshotView({ snap, title }: { snap: RunSnapshot; title: string }) {
   const { run, feature, jobs, cases, variants } = snap;
   const [open, setOpen] = useState<Cell>();
   const settings = {
@@ -121,17 +122,20 @@ function SnapshotView({ snap }: { snap: RunSnapshot }) {
 
   return (
     <>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <p style={{ margin: 0 }}>{snap.meta.description}</p>
-        <p className="faint small" style={{ margin: "8px 0 0" }}>
-          Run <span className="mono">{run.id.slice(0, 8)}</span> · {run.caseCount} cases ×{" "}
-          {run.samples} samples × {run.variantIds.length} prompts on {targets.length} targets ·
-          exported from production Firestore on {snap.meta.exportedAt.slice(0, 10)} ·{" "}
-          <a href={`${base}${snap.meta.slug}.json`} download>
-            raw job records (JSON)
-          </a>
-        </p>
-      </div>
+      <section className="results-run">
+        <h2>{title}</h2>
+        <div>
+          <p>{snap.meta.description}</p>
+          <p className="results-meta">
+            Run <span className="mono">{run.id.slice(0, 8)}</span>: {run.caseCount} cases,{" "}
+            {run.samples} samples each, {run.variantIds.length} prompts on {targets.length} targets.
+            Exported from production Firestore on {snap.meta.exportedAt.slice(0, 10)}.{" "}
+            <a href={`${base}${snap.meta.slug}.json`} download>
+              Download the raw job records
+            </a>
+          </p>
+        </div>
+      </section>
 
       <Progress jobs={jobs} targets={targets} />
 
