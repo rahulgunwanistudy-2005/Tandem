@@ -140,6 +140,12 @@ Open questions for Rahul are in the "Blocked" section.
   (`failed-precondition`); an untagged parameter belongs to the project holding its source runs.
   Deployed; the live triage parameter (from `u3om3R2q`) is owned by the Apple project. Merging
   rules across projects was rejected: variant ids (v2, v4…) mean different prompts in each project.
+  Checked read-only against live Remote Config (template v6): triage, Apple project allowed, Nano
+  project refused. `tandem_policy_reply` comes from run `OgdeZUQP`, which is in neither project,
+  so both are refused for reply; reply is not in the demo.
+- **Pre-recording check:** the exploratory run `tjlaGPow` was still listed as running with all 640
+  jobs done; opening it marked it complete. Docs versions and numbers cross-checked; README test
+  counts updated.
 
 ## Done (Nov 30, midday): Apple earns the device
 

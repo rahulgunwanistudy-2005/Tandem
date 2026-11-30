@@ -189,17 +189,17 @@ after 7 days. [ADR 0005](docs/adr/0005-no-content-in-telemetry.md).
 
 ## Repository
 
-| Path                                            | What                                                                              | State                                                   |
-| ----------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| [`contracts/`](contracts)                       | JSON Schemas for every data shape + golden fixtures                               | done                                                    |
-| [`packages/core/`](packages/core)               | pure TS engine: checks, Wilson, compiler, repair gates, budgets, rollback, Pareto | done — 117 tests, 100% lines                            |
-| [`firebase/`](firebase)                         | Firestore rules (lease state machine, telemetry allowlist), indexes, RC template  | done — 20 emulator tests                                |
-| [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry           | done — 75 tests, 100% lines                             |
-| [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe        | live; real Gemini Nano + AI Logic cloud — 40 tests      |
-| [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                  | live at `/counter/`; real-time policy updates verified  |
-| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases         | deployed (us-central1) — 29 tests                       |
-| [`apps/apple-runner/`](apps/apple-runner)       | Apple runner (Swift helper + shared lease queue/checks) and Counter for Mac       | real runs on macOS 27.2; live route on device — 8 tests |
-| `apps/android/`, `apps/ios/`                    | runtime SDKs with verified fallback                                               | not started                                             |
+| Path                                            | What                                                                                       | State                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| [`contracts/`](contracts)                       | JSON Schemas for every data shape + golden fixtures                                        | done                                                    |
+| [`packages/core/`](packages/core)               | pure TS engine: checks, Wilson, compiler, repair gates, budgets, rollback, Pareto          | done — 117 tests, 100% lines                            |
+| [`firebase/`](firebase)                         | Firestore rules (lease state machine, telemetry allowlist), indexes, RC template           | done — 20 emulator tests                                |
+| [`packages/runtime-web/`](packages/runtime-web) | `tandem.generate()` for web: verified fallback, RC real-time, telemetry                    | done — 75 tests, 100% lines                             |
+| [`apps/console/`](apps/console)                 | dashboard + Chrome on-device runner, judge, repair gates, publish, Observe, public results | live; real Gemini Nano + AI Logic cloud — 44 tests      |
+| [`apps/counter-web/`](apps/counter-web)         | sample support inbox calling `tandem.generate()`                                           | live at `/counter/`; real-time policy updates verified  |
+| [`functions/`](functions)                       | publishPolicy, claimPairing, aggregateTelemetry, autoRollback, reapLeases                  | deployed (us-central1) — 29 tests                       |
+| [`apps/apple-runner/`](apps/apple-runner)       | Apple runner (Swift helper + shared lease queue/checks) and Counter for Mac                | real runs on macOS 27.2; live route on device — 8 tests |
+| Android, iOS                                    | runtime SDKs for phones                                                                    | not built: Apple's model is tested on macOS instead     |
 
 Architecture decisions: [`docs/adr/`](docs/adr). Platform API notes (verified Nov 25, Apple re-verified Nov 30, 2026):
 [`docs/PLATFORM_NOTES.md`](docs/PLATFORM_NOTES.md).

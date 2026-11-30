@@ -9,6 +9,7 @@ precomputed.
 1. Tab 1: <https://tandem-hybrid-ai-c67bd.web.app> → sign in as the guest that owns the Apple
    project (`PDU9JLO5OdJPGFu5IaTj`; the built-in browser tab is already signed in) → Triage.
 2. Tab 2: <https://tandem-hybrid-ai-c67bd.web.app/counter/> (the web Counter, Chrome).
+   Tab 3: <https://tandem-hybrid-ai-c67bd.web.app/#/results> (public results, for the last shot).
 3. **Set the stage for the live switch.** Open the run `K6mB19Xc` (v1, v2) → **Publish to Remote
    Config**. That demotes `ios:afm-27.2` to the cloud (`ONLY_IN_CLOUD · LB_BELOW_TAU`), the state
    before the repair.
@@ -29,7 +30,7 @@ LB_BELOW_TAU)` and four `● cloud` answers. Leave it running.
 | 1:25–1:55 | Run `u3om3R2q`: evidence + gates "Accepted" | "So Tandem's repair is failure-aware: per-field failures, the rules the device already gets right are protected, minimal edits, three candidates. One came close; a fresh 4-sample confirmation run decided: 151 of 160 on Apple, train, holdout and no regression on the cloud. Accepted." |
 | 1:55–2:25 | **Publish** → cut to the Mac terminal       | "Publish. A Cloud Function writes the policy into Remote Config. Watch the app: _'triage policy applied — no release'_. Press Enter: every message now says **on device**, prompt v4, about 1.4 seconds — on the Mac's own model, with the cloud as the verified fallback."                 |
 | 2:25–2:45 | Observe page                                | "In the field, apps send content-free telemetry, no prompts, no outputs. If an on-device route starts escalating, auto-rollback demotes it with the same statistic and logs an incident."                                                                                                   |
-| 2:45–3:00 | README results table                        | "Tandem: test on the real device, let the cloud judge and repair, publish only what the evidence supports. Open source, Apache-2.0."                                                                                                                                                        |
+| 2:45–3:00 | Tab 3, public results page                  | "Every number here is on a public page, recomputed from the raw job records, no sign-in. Tandem: test on the real device, let the cloud judge and repair, publish only what the evidence supports. Open source, Apache-2.0."                                                                |
 
 ## Facts to keep straight on camera
 
@@ -41,7 +42,8 @@ LB_BELOW_TAU)` and four `● cloud` answers. Leave it running.
 - Only Apple earned the device, and only with the repaired prompt v4. Nano stays in the cloud: the
   same repair lifted it to 136/160 but ~25% of cases flip between samples (LB 0.786 < 0.85).
 - Publish only from the Apple project. Remote Config has one parameter per feature, owned by the
-  project that published it; a publish from the Nano project (`Vg36AiNk`) is refused.
+  project that published it; a publish from the Nano project (`Vg36AiNk`) is refused (owner check
+  run read-only against live Remote Config on Nov 30: Apple project allowed, Nano project refused).
 - The Apple numbers are in the Apple Counter project (`PDU9JLO5OdJPGFu5IaTj`), the Nano numbers in
   the first project; the README table has both.
 - The Mac Counter polls Remote Config every 10 s (no real-time stream without the web SDK), so the
