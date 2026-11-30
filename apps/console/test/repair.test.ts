@@ -187,4 +187,53 @@ describe("failure report (repair v2)", () => {
     expect(r.candidates.map((c) => c.id)).toEqual(["v3"]);
     expect(r.dropped).toEqual(["candidate 2: duplicate prompt", "candidate 3: rewrote a stable rule (urgency)"]);
   });
+  it("skips jobs it must not learn from, keeps non-assert checks, and caps examples", () => {
+    const t = train.slice(0, 3).map((c) => c.id);
+    const latency = (caseId: string): Job => ({
+      ...job(caseId, "v1", "ios:afm-27.2", "fail", "train"),
+      result: { backend: "ON_DEVICE", latencyMs: 9000, modelId: "ios:afm-27.2", inputChars: 10 },
+      checks: [{ id: "latency", pass: false }],
+    });
+    const jobs: Job[] = [
+      latency(t[0]!),
+      latency(t[1]!),
+      latency(t[2]!),
+      { ...latency(t[0]!), variantId: "v9" },
+      { ...latency(t[0]!), target: "chrome:158" },
+      { ...latency(t[0]!), state: "queued" },
+      { ...latency(t[0]!), verdict: "pending_judge" },
+      { ...latency("missing-case") },
+    ];
+    const r = failureReport(jobs, cases, "v1", "ios:afm-27.2", 2);
+    expect(r.samples).toBe(3);
+    expect(r.failing).toEqual([{ check: "latency", failures: 3 }]);
+    expect(r.failures).toHaveLength(2);
+    expect(r.failures[0]).toEqual({ input: trainCase.input.text, failed: ["latency"] });
+    const prompt = repairPrompt({ ...triage.feature, description: "" }, triage.variants[0]!, "ios:afm-27.2", { ...r, stable: [] });
+    expect(prompt).toContain("- latency: failed 3 times");
+    expect(prompt).toContain("copy their lines verbatim): none");
+    expect(prompt).toContain("output: (none)");
+    expect(prompt.startsWith(`Feature: ${triage.feature.name}\n`)).toBe(true);
+  });
+
+  it("reports why each candidate was dropped when the repair model fails", async () => {
+    const parent = triage.variants[0]!;
+    let n = 0;
+    const backend: InferenceBackend = {
+      availability: async () => "unavailable",
+      generate: async () => {
+        n++;
+        if (n === 1) throw "quota"; // a non-Error rejection
+        if (n === 2) throw new Error("429");
+        return { text: "not json", backend: "IN_CLOUD" };
+      },
+    };
+    const report = { samples: 4, failing: [], stable: [], failures: [{ input: "x", failed: [] }] };
+    const r = await proposeRepairs({ backend, model: "m", feature: triage.feature, parent, target: "ios:afm-27.2", report, existingIds: ["v1"] });
+    expect(r.candidates).toEqual([]);
+    expect(r.dropped).toEqual(["candidate 1: quota", "candidate 2: 429", "candidate 3: repair model returned an unusable proposal"]);
+    await expect(
+      proposeRepair({ backend, model: "m", feature: triage.feature, parent, target: "ios:afm-27.2", failures: { ...report, failures: [] }, existingIds: ["v1"] }),
+    ).rejects.toThrow("no train failures");
+  });
 });

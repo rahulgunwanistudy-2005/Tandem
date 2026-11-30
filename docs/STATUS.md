@@ -114,7 +114,7 @@ Open questions for Rahul are in the "Blocked" section.
 
 - **Repair v2** (`apps/console/src/repair.ts`): per-check, per-field failure report from train
   only; fields the device already gets right are STABLE and a candidate that rewrites them is
-  dropped; minimal edits; 3 candidates with different strategies in one run. 38 console tests.
+  dropped; minimal edits; 3 candidates with different strategies in one run. 40 console tests.
 - Exploratory run `tjlaGPow` (40 × 2): Apple v1 66/80, v3 72/80, **v4 75/80**, v5 64/80; all
   rejected at train (v4 49/52, LB 0.844 < 0.85).
 - Confirmation run `u3om3R2q` (v1 + v4, 40 × 4): Apple v1 132/160 (LB 0.759), **v4 151/160
