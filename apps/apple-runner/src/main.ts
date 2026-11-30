@@ -208,6 +208,17 @@ async function main() {
   process.on("SIGTERM", () => void stop());
 }
 
+// A crash (e.g. a network blip during a token refresh) exits non-zero; run.sh restarts the runner and
+// reapLeases requeues whatever it held.
+process.on("uncaughtException", (e) => {
+  console.error(`fatal: ${e.message}`);
+  process.exit(1);
+});
+process.on("unhandledRejection", (e) => {
+  console.error(`fatal: ${e instanceof Error ? e.message : String(e)}`);
+  process.exit(1);
+});
+
 main().catch((e: unknown) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);

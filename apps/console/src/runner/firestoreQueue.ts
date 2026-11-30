@@ -18,6 +18,9 @@ import { clean, Repo, type Run } from "../data/repo.js";
 import type { Execution } from "./execute.js";
 import type { JobQueue, QueuedJob } from "./loop.js";
 
+/** How many of the oldest queued jobs a worker chooses among. */
+const PICK_FROM = 8;
+
 /**
  * Lease queue over `projects/{pid}/runs/{rid}/jobs`. The state machine (claim → heartbeat →
  * complete, target must equal the caller's device model) is enforced by firestore.rules; this
@@ -54,10 +57,12 @@ export class FirestoreJobQueue implements JobQueue {
           where("target", "in", targets),
           where("state", "==", "queued"),
           orderBy("createdAt"),
-          limit(1),
+          limit(PICK_FROM),
         ),
       );
-      const d = snap.docs[0];
+      // A random one of the oldest few, so several workers on one queue do not all race for the
+      // same job (the losers would idle); the claim transaction still decides who gets it.
+      const d = snap.docs[Math.floor(Math.random() * snap.docs.length)];
       if (!d) continue;
       const j = d.data();
       return {
