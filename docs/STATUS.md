@@ -112,8 +112,8 @@ Open questions for Rahul are in the "Blocked" section.
 
 ## Done (Dec 1, ~02:25 IST): one design system, usable new projects
 
-- The console uses the public site's light scheme (Schibsted Grotesk, paper/ink, the two signal
-  colours). Code boxes and the runner log stay dark: they read as terminal output.
+- The console is dark again (owner's call); it shares the public pages' type (Schibsted Grotesk) and the two signal
+  colours, while the landing and results pages stay light. Code boxes and the log sit a step darker.
 - New project overview: header with the project id, a features table (cases, latest run, live
   routing per model), a runner status card and a "Getting started" checklist ticked from live data.
 - Empty projects are usable: "New feature" (name, system instruction, template with {{input}},
