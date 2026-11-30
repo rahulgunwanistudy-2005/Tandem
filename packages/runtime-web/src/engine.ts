@@ -3,6 +3,7 @@ import {
   checkBudget,
   classifyWebError,
   familyOf,
+  isDeviceTarget,
   parseModelId,
   parseOutput,
   renderPrompt,
@@ -246,8 +247,9 @@ export class TandemEngine {
   }
 
   /** Only Chrome clients have a device model on the web. */
+  /** A client with an on-device model (`chrome:*`, `ios:*`, `android:*`); `cloud:web` never tries the device. */
   private isDeviceClient(): boolean {
-    return parseModelId(this.o.modelId).platform === "chrome";
+    return isDeviceTarget(this.o.modelId);
   }
 
   private async tryDevice(req: Omit<InferenceRequest, "target">): Promise<Attempt> {

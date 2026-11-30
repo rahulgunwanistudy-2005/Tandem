@@ -177,6 +177,15 @@ describe("other modes", () => {
     expect(engine.route("triage").order).toEqual(["cloud"]);
   });
 
+  it("an Apple client follows its own rule to the device", async () => {
+    const p = policyWith("ONLY_IN_CLOUD");
+    p.rules["ios:afm-27.2"] = { mode: "PREFER_ON_DEVICE", variantId: "v2", reason: "PASSED" };
+    const b = new ScriptedBackend({ device: [ok(GOOD, "ON_DEVICE")] });
+    const { engine } = setup(p, b, "ios:afm-27.2");
+    expect(engine.route("triage").order).toEqual(["device", "cloud"]);
+    expect(await engine.generate("triage", "x")).toMatchObject({ backend: "ON_DEVICE", variantId: "v2", matchedBy: "exact" });
+  });
+
   it("throws the last failure when every target fails", async () => {
     const b = new ScriptedBackend({
       device: [ok(BAD, "ON_DEVICE")],
