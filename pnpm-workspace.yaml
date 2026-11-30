@@ -3,6 +3,7 @@ packages:
   - packages/*
   - apps/console
   - apps/counter-web
+  - apps/apple-runner
   - functions
   - firebase
 allowBuilds:

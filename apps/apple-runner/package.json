@@ -1,0 +1,26 @@
+{
+  "name": "@tandem/apple-runner",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Tandem on-device runner for Apple Foundation Models (macOS 27+).",
+  "type": "module",
+  "scripts": {
+    "build:swift": "swift build -c release --package-path swift",
+    "build": "pnpm build:swift && esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --external:firebase --external:firebase/* --external:@firebase/* --outfile=dist/main.mjs",
+    "start": "node dist/main.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tandem/core": "workspace:*",
+    "@tandem/runtime": "workspace:*",
+    "firebase": "^13.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "esbuild": "^0.27.7",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

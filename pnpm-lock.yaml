@@ -27,6 +27,31 @@ importers:
         specifier: ^8.74.0
         version: 8.74.0(eslint@10.15.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
 
+  apps/apple-runner:
+    dependencies:
+      '@tandem/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tandem/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime-web
+      firebase:
+        specifier: ^13.4.0
+        version: 13.4.0(@types/react@19.3.3)(react@19.3.1)(supports-color@7.2.0)
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.2
+      esbuild:
+        specifier: ^0.27.7
+        version: 0.27.7
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(@vitest/coverage-v8@5.1.1)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.27.7)(yaml@2.9.1))
+
   apps/console:
     dependencies:
       '@tandem/core':
